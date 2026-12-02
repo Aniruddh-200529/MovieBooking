@@ -43,6 +43,16 @@ export async function releaseShowSeats(showId, seatIds, token) {
   if (!response.ok) throw new Error('The seat hold could not be released.')
 }
 
+export async function createBooking(showId, seatIds, token, idempotencyKey) {
+  const response = await fetch(`${API_URL}/bookings`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify({ showId, seatIds }),
+  })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.message || 'Your booking could not be started.')
+  return result
+}
+
 export async function authenticate(mode, payload) {
   const response = await fetch(`${API_URL}/auth/${mode}`, {
     method: 'POST',

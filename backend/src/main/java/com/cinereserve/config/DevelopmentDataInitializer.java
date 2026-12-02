@@ -4,6 +4,12 @@ import com.cinereserve.modules.movie.Movie;
 import com.cinereserve.modules.movie.MovieRepository;
 import com.cinereserve.modules.user.UserAccount;
 import com.cinereserve.modules.user.UserRepository;
+import com.cinereserve.modules.theatre.Theatre;
+import com.cinereserve.modules.theatre.TheatreRepository;
+import com.cinereserve.modules.theatre.CinemaScreen;
+import com.cinereserve.modules.theatre.ScreenRepository;
+import com.cinereserve.modules.theatre.ScreenSeat;
+import com.cinereserve.modules.theatre.ScreenSeatRepository;
 import java.time.LocalDate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
@@ -15,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 public class DevelopmentDataInitializer {
     @Bean
     ApplicationRunner initializeDemoData(MovieRepository movies, UserRepository users, PasswordEncoder passwords,
+            TheatreRepository theatres, ScreenRepository screens, ScreenSeatRepository screenSeats,
             @Value("${app.admin.email:}") String adminEmail,
             @Value("${app.admin.password:}") String adminPassword,
             @Value("${app.admin.name:Site Admin}") String adminName) {
@@ -24,6 +31,16 @@ public class DevelopmentDataInitializer {
                 movies.save(new Movie("Into the Blue", "Adventure", "English", "A marine biologist follows an impossible signal into uncharted water.", null, 126, LocalDate.now().plusDays(8), "UA 13+", true));
                 movies.save(new Movie("Monsoon Letters", "Romance", "Hindi", "A forgotten stack of letters changes the course of one rainy season.", null, 109, LocalDate.now().plusDays(2), "U", true));
                 movies.save(new Movie("Orbit Nine", "Sci-Fi", "English", "A small repair crew has one night to bring a silent orbital station back online.", null, 134, LocalDate.now().plusDays(12), "UA 16+", true));
+            }
+            if (theatres.count() == 0) {
+                Theatre theatre = theatres.saveAndFlush(new Theatre("Aurora Cinemas", "Bengaluru", "12 Residency Road, Bengaluru"));
+                CinemaScreen screen = screens.saveAndFlush(new CinemaScreen(theatre.getId(), "Screen 1"));
+                java.util.List<ScreenSeat> layout = new java.util.ArrayList<>();
+                for (char row = 'A'; row <= 'E'; row++) {
+                    var category = row == 'A' ? ScreenSeat.Category.PREMIUM : ScreenSeat.Category.STANDARD;
+                    for (int number = 1; number <= 8; number++) layout.add(new ScreenSeat(screen.getId(), String.valueOf(row), number, category));
+                }
+                screenSeats.saveAll(layout);
             }
             if (adminEmail != null && !adminEmail.isBlank() && adminPassword != null && !adminPassword.isBlank()
                     && !users.existsByEmail(adminEmail.trim().toLowerCase())) {

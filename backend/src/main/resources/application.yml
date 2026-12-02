@@ -1,0 +1,25 @@
+server:
+  port: ${PORT:8080}
+spring:
+  application:
+    name: cinereserve-api
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/cinereserve?createDatabaseIfNotExist=true&serverTimezone=UTC}
+    username: ${DB_USERNAME:cinereserve}
+    password: ${DB_PASSWORD:cinereserve_local}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+  jackson:
+    default-property-inclusion: non_null
+app:
+  cors:
+    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+  jwt:
+    # Replace with a random secret of at least 32 bytes outside local development.
+    secret: ${JWT_SECRET:local-development-secret-change-me-32-bytes-minimum}
+    expiration: ${JWT_EXPIRATION_MS:86400000}

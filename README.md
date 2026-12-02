@@ -38,7 +38,23 @@ infra/          Local development services
 - Node.js 20+
 - Docker Desktop (for MySQL)
 
-Start the database with `docker compose -f infra/compose.yaml up -d`. Backend and frontend run instructions will be added with their first implementation branches.
+Start the database with `docker compose -f infra/compose.yaml up -d`.
+
+### Backend
+
+From `backend/`, run `mvn spring-boot:run`. The API listens on `http://localhost:8080`.
+
+### Frontend
+
+From `frontend/`, run `npm install` and then `npm run dev`. Open `http://localhost:5173`.
+
+### First API endpoints
+
+- `POST /api/auth/register` — create a customer account and return a bearer token.
+- `POST /api/auth/login` — authenticate and return a bearer token.
+- `GET /api/users/me` — return the signed-in account (requires `Authorization: Bearer <token>`).
+
+The first module creates customer accounts only. Admin access will be provisioned through a controlled operator process in the admin module; public registration cannot assign elevated roles.
 
 ## Configuration
 

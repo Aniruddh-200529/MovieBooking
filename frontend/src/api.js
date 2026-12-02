@@ -19,6 +19,30 @@ export async function getShows(movieId) {
   return response.json()
 }
 
+export async function getShowSeats(showId, token) {
+  const response = await fetch(`${API_URL}/shows/${showId}/seats`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  if (!response.ok) throw new Error('Seat availability is temporarily unavailable.')
+  return response.json()
+}
+
+export async function lockShowSeats(showId, seatIds, token) {
+  const response = await fetch(`${API_URL}/shows/${showId}/seats/lock`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ seatIds }),
+  })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.message || 'Those seats could not be held.')
+  return result
+}
+
+export async function releaseShowSeats(showId, seatIds, token) {
+  const response = await fetch(`${API_URL}/shows/${showId}/seats/lock`, {
+    method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ seatIds }),
+  })
+  if (!response.ok) throw new Error('The seat hold could not be released.')
+}
+
 export async function authenticate(mode, payload) {
   const response = await fetch(`${API_URL}/auth/${mode}`, {
     method: 'POST',

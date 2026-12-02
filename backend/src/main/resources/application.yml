@@ -29,3 +29,6 @@ app:
     name: ${ADMIN_NAME:Site Admin}
   show:
     turnaround-minutes: ${SHOW_TURNAROUND_MINUTES:20}
+  seats:
+    lock-minutes: ${SEAT_LOCK_MINUTES:5}
+    expiry-scan-ms: ${SEAT_EXPIRY_SCAN_MS:30000}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Clapperboard, Clock3, Eye, EyeOff, Film, LockKeyhole, Mail, MapPin, Popcorn, Search, Sparkles, Ticket, UserRound } from 'lucide-react'
-import { authenticate, getCurrentUser, getMovies, getShows, getTheatres } from './api.js'
+import { authenticate, getCurrentUser, getMovies, getShows, getTheatres, getShowSeats, lockShowSeats, releaseShowSeats } from './api.js'
 
 const initialForm = { fullName: '', email: '', password: '' }
 
@@ -17,6 +17,11 @@ function App() {
   const [theatres, setTheatres] = useState([])
   const [selectedMovie, setSelectedMovie] = useState(null)
   const [shows, setShows] = useState([])
+  const [selectedShow, setSelectedShow] = useState(null)
+  const [showSeats, setShowSeats] = useState([])
+  const [selectedSeatIds, setSelectedSeatIds] = useState([])
+  const [seatNotice, setSeatNotice] = useState('')
+  const [seatBusy, setSeatBusy] = useState(false)
 
   useEffect(() => {
     const token = localStorage.getItem('cinereserve_token')
@@ -32,6 +37,13 @@ function App() {
     if (!selectedMovie) return setShows([])
     getShows(selectedMovie.id).then(setShows).catch(() => setShows([]))
   }, [selectedMovie])
+
+  useEffect(() => {
+    if (!selectedShow) return setShowSeats([])
+    setSelectedSeatIds([])
+    setSeatNotice('')
+    getShowSeats(selectedShow.id, localStorage.getItem('cinereserve_token')).then((seats) => { setShowSeats(seats); setSelectedSeatIds(seats.filter((seat) => seat.heldByCurrentUser).map((seat) => seat.id)) }).catch((problem) => setSeatNotice(problem.message))
+  }, [selectedShow])
 
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value })
   const switchMode = (next) => { setMode(next); setError('') }
@@ -57,6 +69,34 @@ function App() {
     setForm(initialForm)
   }
 
+  async function toggleSeat(seat) {
+    if (seat.heldByCurrentUser) {
+      try {
+        await releaseShowSeats(selectedShow.id, [seat.id], localStorage.getItem('cinereserve_token'))
+        setShowSeats((current) => current.map((item) => item.id === seat.id ? { ...item, status: 'AVAILABLE', heldByCurrentUser: false, lockedUntil: null } : item))
+        setSelectedSeatIds((current) => current.filter((id) => id !== seat.id))
+      } catch (problem) { setSeatNotice(problem.message) }
+      return
+    }
+    if (seat.status !== 'AVAILABLE') return
+    setSelectedSeatIds((current) => current.length < 8 ? [...current, seat.id] : current)
+  }
+
+  async function holdSeats() {
+    const token = localStorage.getItem('cinereserve_token')
+    if (!token) { setSeatNotice('Sign in or create an account to hold seats.'); setMode('login'); return }
+    setSeatBusy(true)
+    setSeatNotice('')
+    try {
+      const held = await lockShowSeats(selectedShow.id, selectedSeatIds, token)
+      setShowSeats((current) => current.map((seat) => held.find((item) => item.id === seat.id) || seat))
+      setSeatNotice('Seats held for 5 minutes. Continue to checkout to complete your booking.')
+    } catch (problem) {
+      setSeatNotice(problem.message)
+      getShowSeats(selectedShow.id).then(setShowSeats).catch(() => {})
+    } finally { setSeatBusy(false) }
+  }
+
   return (
     <main className="page-shell">
       <header className="topbar">
@@ -76,7 +116,9 @@ function App() {
       <section className="movie-section" id="movies">
         <div className="movie-heading"><div><div className="section-tag"><span className="tag-spark">✳</span> NOW SHOWING</div><h2>Find your <em>next favourite.</em></h2></div><label className="search-box"><Search size={15} /><input value={movieQuery} onChange={(event) => setMovieQuery(event.target.value)} placeholder="Search films" aria-label="Search films" /></label></div>
         {movieError ? <p className="catalog-message">{movieError}</p> : movies.length ? <div className="movie-grid">{movies.map((movie, index) => <article className={`movie-card tone-${index % 4}`} key={movie.id}><div className="movie-art"><span className="movie-cert">{movie.certificate || 'NOW SHOWING'}</span><span className="movie-number">0{index + 1}</span><strong>{movie.title}</strong><small>{movie.genre.toUpperCase()} · {movie.language.toUpperCase()}</small></div><div className="movie-details"><span><Clock3 size={13} /> {Math.floor(movie.durationMinutes / 60)}h {movie.durationMinutes % 60}m</span><span>{movie.releaseDate}</span></div><p>{movie.synopsis}</p><button className="showtimes-button" onClick={() => setSelectedMovie(movie)}>{selectedMovie?.id === movie.id ? 'Showtimes selected' : 'View showtimes'} <ArrowRight size={13} /></button></article>)}</div> : <p className="catalog-message">No films match that search yet.</p>}
-        {selectedMovie && <div className="showtime-panel"><div><span className="card-kicker">PICK A SHOW</span><h3>{selectedMovie.title}</h3></div>{shows.length ? <div className="showtime-list">{shows.map((show) => { const theatre = theatres.find((item) => item.id === show.theatreId); return <button key={show.id} className="showtime-option"><b>{new Date(show.startsAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</b><span>{new Date(show.startsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span><small>{theatre?.name || 'Cinema'} · {theatre?.city || ''}</small></button> })}</div> : <p className="catalog-message">No upcoming showtimes yet. Please check back soon.</p>}</div>}
+        {selectedMovie && <div className="showtime-panel"><div><span className="card-kicker">PICK A SHOW</span><h3>{selectedMovie.title}</h3></div>{shows.length ? <div className="showtime-list">{shows.map((show) => { const theatre = theatres.find((item) => item.id === show.theatreId); return <button key={show.id} onClick={() => setSelectedShow(show)} className={`showtime-option ${selectedShow?.id === show.id ? 'selected' : ''}`}><b>{new Date(show.startsAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</b><span>{new Date(show.startsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span><small>{theatre?.name || 'Cinema'} · {theatre?.city || ''}</small></button> })}</div> : <p className="catalog-message">No upcoming showtimes yet. Please check back soon.</p>}
+          {selectedShow && <div className="seat-picker"><div className="seat-picker-heading"><div><span className="card-kicker">SELECT YOUR SEATS</span><p>Up to 8 seats · holds expire after 5 minutes</p></div><div className="seat-legend"><span><i className="available" /> Available</span><span><i className="chosen" /> Selected</span><span><i className="unavailable" /> Taken</span></div></div><div className="screen-curve"><span>SCREEN</span></div>{seatNotice && <p className="seat-notice" role="status">{seatNotice}</p>}{showSeats.length ? <div className="seat-rows">{[...new Set(showSeats.map((seat) => seat.rowLabel))].map((row) => <div className="seat-row" key={row}><span className="row-label">{row}</span>{showSeats.filter((seat) => seat.rowLabel === row).map((seat) => <button key={seat.id} title={`${seat.rowLabel}${seat.seatNumber} · ₹${(seat.pricePaise / 100).toFixed(0)} · ${seat.status.toLowerCase()}`} disabled={seat.status !== 'AVAILABLE' && !seat.heldByCurrentUser} className={`seat ${selectedSeatIds.includes(seat.id) ? 'chosen' : seat.status !== 'AVAILABLE' ? 'unavailable' : seat.category.toLowerCase()}`} onClick={() => toggleSeat(seat)}>{seat.seatNumber}</button>)}</div>)}</div> : !seatNotice && <p className="catalog-message">Loading seats…</p>}<div className="seat-total"><span>{selectedSeatIds.length ? `${selectedSeatIds.length} seat${selectedSeatIds.length > 1 ? 's' : ''} selected` : 'Choose your seats'}</span><b>₹{(showSeats.filter((seat) => selectedSeatIds.includes(seat.id)).reduce((total, seat) => total + seat.pricePaise, 0) / 100).toFixed(2)}</b></div><button className="primary-button hold-button" disabled={seatBusy || selectedSeatIds.length === 0} onClick={holdSeats}>{seatBusy ? 'Holding seats…' : 'Hold seats & continue'} <ArrowRight size={15} /></button></div>}
+        </div>}
       </section>
 
       <section className="content-grid">

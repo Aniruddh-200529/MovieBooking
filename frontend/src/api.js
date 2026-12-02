@@ -53,6 +53,16 @@ export async function createBooking(showId, seatIds, token, idempotencyKey) {
   return result
 }
 
+export async function payForBooking(reference, token, scenario) {
+  const response = await fetch(`${API_URL}/payments/bookings/${encodeURIComponent(reference)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'Idempotency-Key': crypto.randomUUID() },
+    body: JSON.stringify({ scenario }),
+  })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.message || 'Payment could not be completed.')
+  return result
+}
+
 export async function authenticate(mode, payload) {
   const response = await fetch(`${API_URL}/auth/${mode}`, {
     method: 'POST',

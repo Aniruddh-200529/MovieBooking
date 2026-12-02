@@ -13,7 +13,7 @@ CineReserve is a modular movie ticket booking application. The implementation fo
 | Show management | `feature/show-management` | Schedules, pricing, overlap prevention | Implemented |
 | Seat management | `feature/seat-management` | Per-show seat inventory and expiring locks | Implemented |
 | Booking management | `feature/booking-management` | Pending/confirmed bookings and cancellation | Implemented |
-| Payment management | `feature/payment-management` | Provider contract, demo provider, gateway integration | Planned |
+| Payment management | `feature/payment-management` | Provider contract, demo provider, gateway integration | Implemented (demo provider) |
 | Ticket management | `feature/ticket-management` | Ticket references, QR codes, validation | Planned |
 | Notification management | `feature/notification-management` | Booking and cancellation notices | Planned |
 | Admin dashboard | `feature/admin-dashboard` | Operations and reporting UI | Planned |
@@ -57,6 +57,8 @@ From `frontend/`, run `npm install` and then `npm run dev`. Open `http://localho
 The first module creates customer accounts only. Admin access will be provisioned through a controlled operator process in the admin module; public registration cannot assign elevated roles.
 
 For local admin access, set `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 8 characters), and optionally `ADMIN_NAME` before starting the backend. The admin account is created once and is not overwritten on later starts. Do not use these local values in production.
+
+Checkout currently uses an explicit demo payment provider. It records successful/declined demo attempts and simulated refunds; it does not charge money. A live gateway adapter and webhook signature verification require gateway credentials and should be enabled only for a configured provider.
 
 ## Configuration
 

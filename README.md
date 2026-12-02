@@ -14,7 +14,7 @@ CineReserve is a modular movie ticket booking application. The implementation fo
 | Seat management | `feature/seat-management` | Per-show seat inventory and expiring locks | Implemented |
 | Booking management | `feature/booking-management` | Pending/confirmed bookings and cancellation | Implemented |
 | Payment management | `feature/payment-management` | Provider contract, demo provider, gateway integration | Implemented (demo provider) |
-| Ticket management | `feature/ticket-management` | Ticket references, QR codes, validation | Planned |
+| Ticket management | `feature/ticket-management` | Ticket references, QR codes, validation | Implemented |
 | Notification management | `feature/notification-management` | Booking and cancellation notices | Planned |
 | Admin dashboard | `feature/admin-dashboard` | Operations and reporting UI | Planned |
 | Orchestration | `feature/orchestration` | Booking workflow, recovery and compensation | Planned |

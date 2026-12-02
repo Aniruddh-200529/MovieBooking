@@ -63,6 +63,13 @@ export async function payForBooking(reference, token, scenario) {
   return result
 }
 
+export async function getTickets(reference, token) {
+  const response = await fetch(`${API_URL}/tickets/bookings/${encodeURIComponent(reference)}`, { headers: { Authorization: `Bearer ${token}` } })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.message || 'Tickets are not ready yet.')
+  return result
+}
+
 export async function authenticate(mode, payload) {
   const response = await fetch(`${API_URL}/auth/${mode}`, {
     method: 'POST',

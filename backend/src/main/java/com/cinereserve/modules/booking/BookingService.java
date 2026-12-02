@@ -42,6 +42,8 @@ public class BookingService {
     public List<BookingView> history(String email){return bookings.findByUserEmailOrderByCreatedAtDesc(email).stream().map(this::view).toList();}
     @Transactional(readOnly=true)
     public BookingView get(String reference,String email){return view(bookings.findByReferenceAndUserEmail(reference,email).orElseThrow(()->new IllegalArgumentException("Booking not found.")));}
+    @Transactional(readOnly=true)
+    public Long findInternalId(String reference){return bookings.findByReference(reference).map(Booking::getId).orElseThrow(()->new IllegalArgumentException("Booking not found."));}
     @Transactional
     public BookingView confirm(String reference){Booking booking=bookings.findByReference(reference).orElseThrow(()->new IllegalArgumentException("Booking not found."));if(booking.getStatus()==BookingStatus.CONFIRMED)return view(booking);var seats=bookingSeats.findByBookingIdOrderByRowLabelAscSeatNumberAsc(booking.getId());seatService.confirm(booking.getShowId(),seats.stream().map(BookingSeat::getShowSeatId).toList(),booking.getUserEmail(),booking.getId());booking.confirm();return view(booking);}
     @Transactional

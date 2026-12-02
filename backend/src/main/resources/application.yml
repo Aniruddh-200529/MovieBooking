@@ -45,3 +45,5 @@ app:
     expiry-scan-ms: ${SEAT_EXPIRY_SCAN_MS:30000}
   notifications:
     scan-ms: ${NOTIFICATION_SCAN_MS:10000}
+  bookings:
+    expiry-scan-ms: ${BOOKING_EXPIRY_SCAN_MS:30000}

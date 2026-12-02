@@ -35,6 +35,9 @@ public class SeatService {
     @Transactional
     public List<ShowSeat> confirm(Long showId,List<Long> seatIds,String email,Long bookingId){var seats=inventory.lockSeats(showId,seatIds);if(seats.size()!=seatIds.size())throw new IllegalArgumentException("Seat inventory is incomplete.");LocalDateTime now=LocalDateTime.now();seats.forEach(seat->seat.book(bookingId,email,now));return seats;}
 
+    @Transactional
+    public void cancelBooking(Long showId,Long bookingId){inventory.lockBookedSeats(showId,bookingId).forEach(ShowSeat::cancelBooking);}
+
     @Scheduled(fixedDelayString="${app.seats.expiry-scan-ms:30000}")
     @Transactional
     public void releaseExpiredHolds(){inventory.findByStatusAndLockedUntilBefore(ShowSeat.Status.LOCKED,LocalDateTime.now()).forEach(ShowSeat::release);}

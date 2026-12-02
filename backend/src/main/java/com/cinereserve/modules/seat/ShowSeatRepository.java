@@ -16,4 +16,7 @@ public interface ShowSeatRepository extends JpaRepository<ShowSeat,Long> {
     @Query("select seat from ShowSeat seat where seat.showId=:showId and seat.id in :ids order by seat.id")
     List<ShowSeat> lockSeats(@Param("showId") Long showId,@Param("ids") Collection<Long> ids);
     List<ShowSeat> findByStatusAndLockedUntilBefore(ShowSeat.Status status,LocalDateTime cutoff);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select seat from ShowSeat seat where seat.showId=:showId and seat.bookingId=:bookingId")
+    List<ShowSeat> lockBookedSeats(@Param("showId") Long showId,@Param("bookingId") Long bookingId);
 }

@@ -14,4 +14,5 @@ public interface TicketRepository extends JpaRepository<MovieTicket,Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select ticket from MovieTicket ticket where ticket.verificationCode=:code")
     Optional<MovieTicket> findLockedByVerificationCode(@Param("code") String code);
     boolean existsByBookingReference(String bookingReference);
+    List<MovieTicket> findByBookingReferenceAndUserEmail(String bookingReference,String userEmail);
 }

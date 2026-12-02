@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Bell, Check, Clapperboard, Clock3, Eye, EyeOff, Film, LockKeyhole, Mail, MapPin, Popcorn, Search, Sparkles, Ticket, UserRound } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import AdminDashboard from './AdminDashboard.jsx'
-import { authenticate, getCurrentUser, getMovies, getShows, getTheatres, getShowSeats, lockShowSeats, releaseShowSeats, createBooking, payForBooking, getTickets, getNotifications, markNotificationRead } from './api.js'
+import MyBookings from './MyBookings.jsx'
+import { authenticate, getCurrentUser, getMovies, getShows, getTheatres, getShowSeats, lockShowSeats, releaseShowSeats, createBooking, checkoutBooking, getTickets, getNotifications, markNotificationRead } from './api.js'
 
 const initialForm = { fullName: '', email: '', password: '' }
 
@@ -30,6 +31,8 @@ function App() {
   const [notifications, setNotifications] = useState([])
   const [notificationOpen, setNotificationOpen] = useState(false)
   const [showAdmin, setShowAdmin] = useState(false)
+  const [showBookings, setShowBookings] = useState(false)
+  const bookingIdempotencyKey = useRef(null)
 
   useEffect(() => {
     const token = localStorage.getItem('cinereserve_token')
@@ -46,7 +49,8 @@ function App() {
     else setNotifications([])
   }, [user])
   useEffect(() => {
-    if (!selectedMovie) return setShows([])
+    if (!selectedMovie) { setShows([]); setSelectedShow(null); return }
+    setSelectedShow(null)
     getShows(selectedMovie.id).then(setShows).catch(() => setShows([]))
   }, [selectedMovie])
 
@@ -58,7 +62,7 @@ function App() {
     setTickets([])
     setSeatNotice('')
     getShowSeats(selectedShow.id, localStorage.getItem('cinereserve_token')).then((seats) => { setShowSeats(seats); setSelectedSeatIds(seats.filter((seat) => seat.heldByCurrentUser).map((seat) => seat.id)) }).catch((problem) => setSeatNotice(problem.message))
-  }, [selectedShow])
+  }, [selectedShow, user])
 
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value })
   const switchMode = (next) => { setMode(next); setError('') }
@@ -82,19 +86,25 @@ function App() {
     localStorage.removeItem('cinereserve_token')
     setUser(null)
     setForm(initialForm)
+    setPendingBooking(null); setTickets([]); setSelectedSeatIds([]); setShowAdmin(false); setShowBookings(false)
+    bookingIdempotencyKey.current = null
+    if (selectedShow) getShowSeats(selectedShow.id).then(setShowSeats).catch(() => setShowSeats([]))
   }
 
   async function toggleSeat(seat) {
+    if (pendingBooking) return
     if (seat.heldByCurrentUser) {
       try {
         await releaseShowSeats(selectedShow.id, [seat.id], localStorage.getItem('cinereserve_token'))
         setShowSeats((current) => current.map((item) => item.id === seat.id ? { ...item, status: 'AVAILABLE', heldByCurrentUser: false, lockedUntil: null } : item))
         setSelectedSeatIds((current) => current.filter((id) => id !== seat.id))
+        bookingIdempotencyKey.current = null
       } catch (problem) { setSeatNotice(problem.message) }
       return
     }
     if (seat.status !== 'AVAILABLE') return
-    setSelectedSeatIds((current) => current.length < 8 ? [...current, seat.id] : current)
+    bookingIdempotencyKey.current = null
+    setSelectedSeatIds((current) => current.includes(seat.id) ? current.filter((id) => id !== seat.id) : current.length < 8 ? [...current, seat.id] : current)
   }
 
   async function holdSeats() {
@@ -105,7 +115,8 @@ function App() {
     try {
       const held = await lockShowSeats(selectedShow.id, selectedSeatIds, token)
       setShowSeats((current) => current.map((seat) => held.find((item) => item.id === seat.id) || seat))
-      const booking = await createBooking(selectedShow.id, selectedSeatIds, token, crypto.randomUUID())
+      bookingIdempotencyKey.current ||= crypto.randomUUID()
+      const booking = await createBooking(selectedShow.id, selectedSeatIds, token, bookingIdempotencyKey.current)
       setPendingBooking(booking)
       setSeatNotice(`Booking ${booking.reference} is ready for payment. Your seats are held until ${new Date(booking.expiresAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.`)
     } catch (problem) {
@@ -118,10 +129,12 @@ function App() {
     setSeatBusy(true)
     setSeatNotice('')
     try {
-      const result = await payForBooking(pendingBooking.reference, localStorage.getItem('cinereserve_token'), scenario)
-      setPaymentStatus(result.status)
-      setSeatNotice(result.status === 'SUCCEEDED' ? 'Demo payment succeeded. Booking confirmation is being completed.' : result.failureReason || 'Demo payment failed.')
-      if (result.status === 'SUCCEEDED') getTickets(pendingBooking.reference, localStorage.getItem('cinereserve_token')).then(setTickets).catch(() => {})
+      const result = await checkoutBooking(pendingBooking.reference, localStorage.getItem('cinereserve_token'), scenario)
+      setPaymentStatus(result.payment?.status || '')
+      setPendingBooking(result.booking)
+      setSeatNotice(result.message)
+      if (result.booking?.status === 'CONFIRMED') { setTickets(result.tickets || []); setSelectedSeatIds([]); getShowSeats(selectedShow.id, localStorage.getItem('cinereserve_token')).then(setShowSeats).catch(() => {}) }
+      else if (result.booking?.status === 'PAYMENT_FAILED') { setPendingBooking(null); setSelectedSeatIds([]); getShowSeats(selectedShow.id, localStorage.getItem('cinereserve_token')).then(setShowSeats).catch(() => {}) }
     } catch (problem) { setSeatNotice(problem.message) } finally { setSeatBusy(false) }
   }
 
@@ -138,7 +151,7 @@ function App() {
       <header className="topbar">
         <a className="brand" href="#home" aria-label="CineReserve home"><span className="brand-mark"><Clapperboard size={19} strokeWidth={2.3} /></span><span>cine<span className="brand-light">reserve</span></span></a>
         <div className="location-pill"><MapPin size={14} /><span>Choose your city</span><span className="location-dot" /></div>
-        <nav className="top-links"><a href="#movies">Movies</a><a href="#experience">Experience</a>{user ? <>{user.role === 'ADMIN' && <button className="admin-nav" onClick={() => setShowAdmin(!showAdmin)}>{showAdmin ? 'Customer view' : 'Admin'}</button>}<div className="notification-wrap"><button className="notification-button" aria-label="Notifications" onClick={() => setNotificationOpen(!notificationOpen)}><Bell size={16} />{notifications.some((item) => item.unread) && <i />}</button>{notificationOpen && <div className="notification-popover"><b>Your updates</b>{notifications.length ? notifications.slice(0,5).map((item) => <button key={item.id} className={`notification-item ${item.unread ? 'unread' : ''}`} onClick={() => readNotification(item)}><strong>{item.title}</strong><span>{item.message}</span><small>{new Date(item.createdAt).toLocaleString()}</small></button>) : <p>You’re all caught up.</p>}</div>}</div><button className="profile-chip" onClick={signOut}><span className="avatar">{user.fullName?.[0]}</span><span>{user.fullName?.split(' ')[0]}</span><span className="signout">Sign out</span></button></> : <button className="nav-signin" onClick={() => switchMode('login')}>Sign in <ArrowRight size={14} /></button>}</nav>
+        <nav className="top-links"><a href="#movies">Movies</a><a href="#experience">Experience</a>{user ? <><button className="admin-nav" onClick={() => { setShowBookings(!showBookings); setShowAdmin(false) }}>{showBookings ? 'Browse movies' : 'My bookings'}</button>{user.role === 'ADMIN' && <button className="admin-nav" onClick={() => { setShowAdmin(!showAdmin); setShowBookings(false) }}>{showAdmin ? 'Customer view' : 'Admin'}</button>}<div className="notification-wrap"><button className="notification-button" aria-label="Notifications" onClick={() => setNotificationOpen(!notificationOpen)}><Bell size={16} />{notifications.some((item) => item.unread) && <i />}</button>{notificationOpen && <div className="notification-popover"><b>Your updates</b>{notifications.length ? notifications.slice(0,5).map((item) => <button key={item.id} className={`notification-item ${item.unread ? 'unread' : ''}`} onClick={() => readNotification(item)}><strong>{item.title}</strong><span>{item.message}</span><small>{new Date(item.createdAt).toLocaleString()}</small></button>) : <p>You’re all caught up.</p>}</div>}</div><button className="profile-chip" onClick={signOut}><span className="avatar">{user.fullName?.[0]}</span><span>{user.fullName?.split(' ')[0]}</span><span className="signout">Sign out</span></button></> : <button className="nav-signin" onClick={() => switchMode('login')}>Sign in <ArrowRight size={14} /></button>}</nav>
       </header>
 
       <section className="hero" id="home">
@@ -149,7 +162,7 @@ function App() {
         <div className="hero-index"><span>01</span><i /><span>03</span></div>
       </section>
 
-      {user?.role === 'ADMIN' && showAdmin ? <AdminDashboard token={localStorage.getItem('cinereserve_token')} /> : <>
+      {user?.role === 'ADMIN' && showAdmin ? <AdminDashboard token={localStorage.getItem('cinereserve_token')} /> : showBookings && user ? <MyBookings token={localStorage.getItem('cinereserve_token')} /> : <>
       <section className="movie-section" id="movies">
         <div className="movie-heading"><div><div className="section-tag"><span className="tag-spark">✳</span> NOW SHOWING</div><h2>Find your <em>next favourite.</em></h2></div><label className="search-box"><Search size={15} /><input value={movieQuery} onChange={(event) => setMovieQuery(event.target.value)} placeholder="Search films" aria-label="Search films" /></label></div>
         {movieError ? <p className="catalog-message">{movieError}</p> : movies.length ? <div className="movie-grid">{movies.map((movie, index) => <article className={`movie-card tone-${index % 4}`} key={movie.id}><div className="movie-art"><span className="movie-cert">{movie.certificate || 'NOW SHOWING'}</span><span className="movie-number">0{index + 1}</span><strong>{movie.title}</strong><small>{movie.genre.toUpperCase()} · {movie.language.toUpperCase()}</small></div><div className="movie-details"><span><Clock3 size={13} /> {Math.floor(movie.durationMinutes / 60)}h {movie.durationMinutes % 60}m</span><span>{movie.releaseDate}</span></div><p>{movie.synopsis}</p><button className="showtimes-button" onClick={() => setSelectedMovie(movie)}>{selectedMovie?.id === movie.id ? 'Showtimes selected' : 'View showtimes'} <ArrowRight size={13} /></button></article>)}</div> : <p className="catalog-message">No films match that search yet.</p>}

@@ -35,4 +35,5 @@ public class ShowSeat {
     public void lock(String email,LocalDateTime until){status=Status.LOCKED;lockedByEmail=email;lockedUntil=until;}
     public void release(){if(status!=Status.BOOKED){status=Status.AVAILABLE;lockedByEmail=null;lockedUntil=null;}}
     public void book(Long bookingId,String email,LocalDateTime now){if(!isHeldBy(email,now))throw new IllegalArgumentException("Your seat hold expired. Please select the seats again.");status=Status.BOOKED;this.bookingId=bookingId;lockedByEmail=null;lockedUntil=null;}
+    public void cancelBooking(){if(status==Status.BOOKED){status=Status.AVAILABLE;bookingId=null;}}
 }

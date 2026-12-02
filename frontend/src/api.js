@@ -53,13 +53,27 @@ export async function createBooking(showId, seatIds, token, idempotencyKey) {
   return result
 }
 
-export async function payForBooking(reference, token, scenario) {
-  const response = await fetch(`${API_URL}/payments/bookings/${encodeURIComponent(reference)}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'Idempotency-Key': crypto.randomUUID() },
+export async function checkoutBooking(reference, token, scenario) {
+  const response = await fetch(`${API_URL}/checkout/bookings/${encodeURIComponent(reference)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ scenario }),
   })
   const result = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(result.message || 'Payment could not be completed.')
+  if (!response.ok) throw new Error(result.message || 'Checkout could not be completed.')
+  return result
+}
+
+export async function cancelBooking(reference, token) {
+  const response = await fetch(`${API_URL}/checkout/bookings/${encodeURIComponent(reference)}/cancel`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.message || 'Booking could not be cancelled.')
+  return result
+}
+
+export async function getMyBookings(token) {
+  const response = await fetch(`${API_URL}/bookings`, { headers: { Authorization: `Bearer ${token}` } })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.message || 'Your bookings are temporarily unavailable.')
   return result
 }
 

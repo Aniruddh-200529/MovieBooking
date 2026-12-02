@@ -8,9 +8,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(name="screen_seats")
+@Table(name="screen_seats",uniqueConstraints=@UniqueConstraint(name="uk_screen_row_seat",columnNames={"screenId","rowLabel","seatNumber"}))
 public class ScreenSeat {
     public enum Category { STANDARD, PREMIUM, RECLINER }
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

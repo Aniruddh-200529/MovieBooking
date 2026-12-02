@@ -1,8 +1,5 @@
 package com.cinereserve.modules.payment;
 
-import org.springframework.stereotype.Component;
-
-@Component
 public class DemoPaymentProvider implements PaymentProvider {
     @Override public ChargeResult charge(String paymentReference,long amountPaise,PaymentScenario scenario){
         if(amountPaise<=0)return new ChargeResult(false,"Invalid payment amount.");

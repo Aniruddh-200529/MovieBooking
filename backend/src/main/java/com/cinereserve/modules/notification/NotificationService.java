@@ -2,17 +2,18 @@ package com.cinereserve.modules.notification;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import com.cinereserve.modules.booking.BookingService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NotificationService {
-    private final NotificationRepository notifications;private final NotificationSender sender;
-    public NotificationService(NotificationRepository notifications,NotificationSender sender){this.notifications=notifications;this.sender=sender;}
+    private final NotificationRepository notifications;private final NotificationSender sender;private final BookingService bookings;
+    public NotificationService(NotificationRepository notifications,NotificationSender sender,BookingService bookings){this.notifications=notifications;this.sender=sender;this.bookings=bookings;}
 
-    @Transactional public void bookingConfirmed(String email,String reference,String movie,String theatre,String showTime,String seats){notifications.save(new Notification(email,"BOOKING_CONFIRMED","Your tickets are ready",movie+" at "+theatre+" · "+showTime+" · seats "+seats+" · booking "+reference));}
-    @Transactional public void bookingCancelled(String email,String reference,String movie){notifications.save(new Notification(email,"BOOKING_CANCELLED","Booking cancelled",movie+" booking "+reference+" was cancelled. A refund update will follow if payment was captured."));}
+    @Transactional public void bookingConfirmed(String email,String reference,String movie,String theatre,String showTime,String seats){bookings.lockForPayment(reference,email);String key="BOOKING_CONFIRMED:"+reference;if(!notifications.existsByEventKey(key))notifications.save(new Notification(email,key,"BOOKING_CONFIRMED","Your tickets are ready",movie+" at "+theatre+" · "+showTime+" · seats "+seats+" · booking "+reference));}
+    @Transactional public void bookingCancelled(String email,String reference,String movie){bookings.lockForPayment(reference,email);String key="BOOKING_CANCELLED:"+reference;if(!notifications.existsByEventKey(key))notifications.save(new Notification(email,key,"BOOKING_CANCELLED","Booking cancelled",movie+" booking "+reference+" was cancelled. A refund update will follow if payment was captured."));}
     @Transactional(readOnly=true) public List<NotificationView> inbox(String email){return notifications.findByUserEmailOrderByCreatedAtDesc(email).stream().map(NotificationView::from).toList();}
     @Transactional public void markRead(Long id,String email){Notification item=notifications.findById(id).filter(notification->notification.getUserEmail().equals(email)).orElseThrow(()->new IllegalArgumentException("Notification not found."));item.markRead();}
 

@@ -18,7 +18,7 @@ public class PaymentService {
     public PaymentView pay(String bookingReference,String email,String idempotencyKey,PaymentScenario scenario){
         if(idempotencyKey==null||idempotencyKey.isBlank()||idempotencyKey.length()>100)throw new IllegalArgumentException("A valid Idempotency-Key header is required.");
         if(scenario==null)throw new IllegalArgumentException("Choose a payment scenario.");
-        var booking=bookings.get(bookingReference,email);
+        var booking=bookings.lockForPayment(bookingReference,email);
         var existing=payments.findByBookingReferenceAndIdempotencyKey(bookingReference,idempotencyKey);
         if(existing.isPresent())return PaymentView.from(existing.get());
         if(booking.status()!=BookingStatus.PENDING_PAYMENT)throw new ConflictException("This booking is not waiting for payment.");
@@ -36,10 +36,12 @@ public class PaymentService {
     @Transactional
     public PaymentView refund(String bookingReference,String email){
         var booking=bookings.get(bookingReference,email);
-        var charge=payments.findFirstByBookingReferenceAndTypeAndStatusOrderByCreatedAtDesc(bookingReference,PaymentType.CHARGE,PaymentStatus.SUCCEEDED).orElseThrow(()->new ConflictException("There is no successful payment to refund."));
+        var charge=payments.findLockedCharge(bookingReference,PaymentType.CHARGE,PaymentStatus.SUCCEEDED)
+                .or(()->payments.findLockedCharge(bookingReference,PaymentType.CHARGE,PaymentStatus.REFUNDED))
+                .orElseThrow(()->new ConflictException("There is no successful payment to refund."));
         var existing=payments.findFirstByParentTransactionIdAndTypeAndStatusOrderByCreatedAtDesc(charge.getId(),PaymentType.REFUND,PaymentStatus.SUCCEEDED);
         if(existing.isPresent())return PaymentView.from(existing.get());
-        String reference=UUID.randomUUID().toString();PaymentTransaction refund=payments.saveAndFlush(new PaymentTransaction(bookingReference,"refund-"+charge.getId(),reference,PaymentType.REFUND,charge.getAmountPaise(),provider.code(),charge.getId()));
+        String reference=UUID.randomUUID().toString();PaymentTransaction refund=payments.saveAndFlush(new PaymentTransaction(bookingReference,"refund-"+reference,reference,PaymentType.REFUND,charge.getAmountPaise(),provider.code(),charge.getId()));
         if(provider.refund(reference,charge.getPaymentReference(),charge.getAmountPaise())){refund.succeed();charge.refunded();}else refund.fail("Refund provider rejected the request.");
         return PaymentView.from(refund);
     }

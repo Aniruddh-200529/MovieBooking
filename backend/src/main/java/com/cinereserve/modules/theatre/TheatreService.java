@@ -16,11 +16,12 @@ public class TheatreService {
     @Transactional public CinemaScreen createScreen(Long theatreId,ScreenRequest request){getTheatre(theatreId);return screens.save(new CinemaScreen(theatreId,request.name().trim()));}
     @Transactional(readOnly=true) public List<ScreenSeat> seats(Long theatreId,Long screenId){screen(theatreId,screenId);return seats.findByScreenIdAndActiveTrueOrderByRowLabelAscSeatNumberAsc(screenId);}
     @Transactional public List<ScreenSeat> createLayout(Long theatreId,Long screenId,SeatLayoutRequest request){
-        screen(theatreId,screenId); if(seats.countByScreenIdAndActiveTrue(screenId)>0)throw new IllegalArgumentException("A seat layout already exists for this screen.");
+        screen(theatreId,screenId,true); if(seats.countByScreenIdAndActiveTrue(screenId)>0)throw new IllegalArgumentException("A seat layout already exists for this screen.");
         var rows=request.rows().stream().map(row->row.label().trim().toUpperCase()).toList();
         if(rows.stream().distinct().count()!=rows.size())throw new IllegalArgumentException("Seat row labels must be unique.");
         var generated=request.rows().stream().flatMap(row->java.util.stream.IntStream.rangeClosed(1,row.seats()).mapToObj(number->new ScreenSeat(screenId,row.label().trim().toUpperCase(),number,row.category()==null?ScreenSeat.Category.STANDARD:row.category()))).toList();
         return seats.saveAll(generated);
     }
-    private CinemaScreen screen(Long theatreId,Long screenId){getTheatre(theatreId);return screens.findById(screenId).filter(s->s.getTheatreId().equals(theatreId)&&s.isActive()).orElseThrow(()->new IllegalArgumentException("Screen not found for this theatre."));}
+    private CinemaScreen screen(Long theatreId,Long screenId){return screen(theatreId,screenId,false);}
+    private CinemaScreen screen(Long theatreId,Long screenId,boolean lock){getTheatre(theatreId);var candidate=lock?screens.findLockedById(screenId):screens.findById(screenId);return candidate.filter(s->s.getTheatreId().equals(theatreId)&&s.isActive()).orElseThrow(()->new IllegalArgumentException("Screen not found for this theatre."));}
 }

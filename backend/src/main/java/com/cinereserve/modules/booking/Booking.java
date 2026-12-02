@@ -30,4 +30,6 @@ public class Booking {
     public void confirm(){if(status!=BookingStatus.PENDING_PAYMENT)throw new IllegalArgumentException("Only a pending booking can be confirmed.");if(!expiresAt.isAfter(LocalDateTime.now()))throw new IllegalArgumentException("The booking hold expired.");status=BookingStatus.CONFIRMED;confirmedAt=LocalDateTime.now();}
     public void failPayment(){if(status==BookingStatus.PENDING_PAYMENT)status=BookingStatus.PAYMENT_FAILED;}
     public void cancel(){if(status==BookingStatus.PENDING_PAYMENT)status=BookingStatus.CANCELLED;}
+    public void cancelConfirmed(){if(status!=BookingStatus.CONFIRMED)throw new IllegalArgumentException("Only a confirmed booking can be cancelled.");status=BookingStatus.CANCELLED;}
+    public void expire(){if(status==BookingStatus.PENDING_PAYMENT)status=BookingStatus.EXPIRED;}
 }

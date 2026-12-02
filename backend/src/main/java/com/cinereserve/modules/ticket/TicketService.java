@@ -21,12 +21,15 @@ public class TicketService {
     public TicketService(TicketRepository tickets,BookingService bookings,BookingSeatRepository bookingSeats,ShowRepository shows,MovieRepository movies,TheatreRepository theatres){this.tickets=tickets;this.bookings=bookings;this.bookingSeats=bookingSeats;this.shows=shows;this.movies=movies;this.theatres=theatres;}
 
     @Transactional
-    public List<TicketView> issue(String bookingReference,String email){var booking=bookings.get(bookingReference,email);if(booking.status()!=BookingStatus.CONFIRMED)throw new ConflictException("Tickets are issued after payment and booking confirmation.");if(!tickets.existsByBookingReference(bookingReference)){var show=shows.findById(booking.showId()).orElseThrow();var movie=movies.findById(show.getMovieId()).orElseThrow();List<BookingSeat> seats=bookingSeats.findByBookingId(bookingReferenceId(bookingReference));for(var seat:seats){tickets.save(new MovieTicket(UUID.randomUUID().toString(),newCode(),bookingReference,email,show.getId(),seat.getShowSeatId(),seat.getRowLabel(),seat.getSeatNumber()));}}
+    public List<TicketView> issue(String bookingReference,String email){var booking=bookings.lockForPayment(bookingReference,email);if(booking.status()!=BookingStatus.CONFIRMED)throw new ConflictException("Tickets are issued after payment and booking confirmation.");if(!tickets.existsByBookingReference(bookingReference)){var show=shows.findById(booking.showId()).orElseThrow();List<BookingSeat> seats=bookingSeats.findByBookingId(bookingReferenceId(bookingReference));for(var seat:seats){tickets.save(new MovieTicket(UUID.randomUUID().toString(),newCode(),bookingReference,email,show.getId(),seat.getShowSeatId(),seat.getRowLabel(),seat.getSeatNumber()));}}
         return views(tickets.findByBookingReferenceAndUserEmailOrderByRowLabelAscSeatNumberAsc(bookingReference,email));
     }
 
     @Transactional(readOnly=true)
     public List<TicketView> get(String bookingReference,String email){var booking=bookings.get(bookingReference,email);if(booking.status()!=BookingStatus.CONFIRMED)throw new ConflictException("No tickets are available for this booking yet.");return views(tickets.findByBookingReferenceAndUserEmailOrderByRowLabelAscSeatNumberAsc(bookingReference,email));}
+
+    @Transactional
+    public void voidTickets(String bookingReference,String email){tickets.findByBookingReferenceAndUserEmail(bookingReference,email).forEach(MovieTicket::voidTicket);}
 
     @Transactional
     public TicketValidationView validate(String code){MovieTicket ticket=tickets.findLockedByVerificationCode(code).orElseThrow(()->new IllegalArgumentException("Ticket code is not valid."));if(ticket.getStatus()!=TicketStatus.ACTIVE)throw new ConflictException("Ticket has already been used or voided.");ticket.markScanned();var show=shows.findById(ticket.getShowId()).orElseThrow();var movie=movies.findById(show.getMovieId()).orElseThrow();var theatre=theatres.findById(show.getTheatreId()).orElseThrow();return new TicketValidationView(true,ticket.getTicketReference(),movie.getTitle(),theatre.getName(),ticket.getRowLabel(),ticket.getSeatNumber(),show.getStartsAt());}

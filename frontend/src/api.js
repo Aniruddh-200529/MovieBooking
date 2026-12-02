@@ -81,6 +81,22 @@ export async function markNotificationRead(id, token) {
   if (!response.ok) throw new Error('The notification could not be updated.')
 }
 
+async function adminRequest(path, token, method = 'GET', body) {
+  const response = await fetch(`${API_URL}${path}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.message || 'Admin operation failed.')
+  return result
+}
+
+export const getAdminDashboard = (token) => adminRequest('/admin/dashboard', token)
+export const createAdminMovie = (token, body) => adminRequest('/movies', token, 'POST', body)
+export const createAdminTheatre = (token, body) => adminRequest('/theatres', token, 'POST', body)
+export const createAdminScreen = (token, theatreId, body) => adminRequest(`/theatres/${theatreId}/screens`, token, 'POST', body)
+export const createAdminSeatLayout = (token, theatreId, screenId, body) => adminRequest(`/theatres/${theatreId}/screens/${screenId}/seats`, token, 'POST', body)
+export const getTheatreScreens = (theatreId) => fetch(`${API_URL}/theatres/${theatreId}/screens`).then((response) => response.ok ? response.json() : Promise.reject(new Error('Could not load screens.')))
+export const createAdminShow = (token, body) => adminRequest('/shows', token, 'POST', body)
+export const validateAdminTicket = (token, verificationCode) => adminRequest('/tickets/validate', token, 'POST', { verificationCode })
+
 export async function authenticate(mode, payload) {
   const response = await fetch(`${API_URL}/auth/${mode}`, {
     method: 'POST',

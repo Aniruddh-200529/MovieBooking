@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface ShowRepository extends JpaRepository<MovieShow,Long> {
+    long countByActiveTrueAndStartsAtAfter(LocalDateTime now);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select show from MovieShow show where show.id=:id")
     Optional<MovieShow> findLockedById(@Param("id") Long id);

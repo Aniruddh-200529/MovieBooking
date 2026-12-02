@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Bell, Check, Clapperboard, Clock3, Eye, EyeOff, Film, LockKeyhole, Mail, MapPin, Popcorn, Search, Sparkles, Ticket, UserRound } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
+import AdminDashboard from './AdminDashboard.jsx'
 import { authenticate, getCurrentUser, getMovies, getShows, getTheatres, getShowSeats, lockShowSeats, releaseShowSeats, createBooking, payForBooking, getTickets, getNotifications, markNotificationRead } from './api.js'
 
 const initialForm = { fullName: '', email: '', password: '' }
@@ -28,6 +29,7 @@ function App() {
   const [tickets, setTickets] = useState([])
   const [notifications, setNotifications] = useState([])
   const [notificationOpen, setNotificationOpen] = useState(false)
+  const [showAdmin, setShowAdmin] = useState(false)
 
   useEffect(() => {
     const token = localStorage.getItem('cinereserve_token')
@@ -136,7 +138,7 @@ function App() {
       <header className="topbar">
         <a className="brand" href="#home" aria-label="CineReserve home"><span className="brand-mark"><Clapperboard size={19} strokeWidth={2.3} /></span><span>cine<span className="brand-light">reserve</span></span></a>
         <div className="location-pill"><MapPin size={14} /><span>Choose your city</span><span className="location-dot" /></div>
-        <nav className="top-links"><a href="#movies">Movies</a><a href="#experience">Experience</a>{user ? <><div className="notification-wrap"><button className="notification-button" aria-label="Notifications" onClick={() => setNotificationOpen(!notificationOpen)}><Bell size={16} />{notifications.some((item) => item.unread) && <i />}</button>{notificationOpen && <div className="notification-popover"><b>Your updates</b>{notifications.length ? notifications.slice(0,5).map((item) => <button key={item.id} className={`notification-item ${item.unread ? 'unread' : ''}`} onClick={() => readNotification(item)}><strong>{item.title}</strong><span>{item.message}</span><small>{new Date(item.createdAt).toLocaleString()}</small></button>) : <p>You’re all caught up.</p>}</div>}</div><button className="profile-chip" onClick={signOut}><span className="avatar">{user.fullName?.[0]}</span><span>{user.fullName?.split(' ')[0]}</span><span className="signout">Sign out</span></button></> : <button className="nav-signin" onClick={() => switchMode('login')}>Sign in <ArrowRight size={14} /></button>}</nav>
+        <nav className="top-links"><a href="#movies">Movies</a><a href="#experience">Experience</a>{user ? <>{user.role === 'ADMIN' && <button className="admin-nav" onClick={() => setShowAdmin(!showAdmin)}>{showAdmin ? 'Customer view' : 'Admin'}</button>}<div className="notification-wrap"><button className="notification-button" aria-label="Notifications" onClick={() => setNotificationOpen(!notificationOpen)}><Bell size={16} />{notifications.some((item) => item.unread) && <i />}</button>{notificationOpen && <div className="notification-popover"><b>Your updates</b>{notifications.length ? notifications.slice(0,5).map((item) => <button key={item.id} className={`notification-item ${item.unread ? 'unread' : ''}`} onClick={() => readNotification(item)}><strong>{item.title}</strong><span>{item.message}</span><small>{new Date(item.createdAt).toLocaleString()}</small></button>) : <p>You’re all caught up.</p>}</div>}</div><button className="profile-chip" onClick={signOut}><span className="avatar">{user.fullName?.[0]}</span><span>{user.fullName?.split(' ')[0]}</span><span className="signout">Sign out</span></button></> : <button className="nav-signin" onClick={() => switchMode('login')}>Sign in <ArrowRight size={14} /></button>}</nav>
       </header>
 
       <section className="hero" id="home">
@@ -147,6 +149,7 @@ function App() {
         <div className="hero-index"><span>01</span><i /><span>03</span></div>
       </section>
 
+      {user?.role === 'ADMIN' && showAdmin ? <AdminDashboard token={localStorage.getItem('cinereserve_token')} /> : <>
       <section className="movie-section" id="movies">
         <div className="movie-heading"><div><div className="section-tag"><span className="tag-spark">✳</span> NOW SHOWING</div><h2>Find your <em>next favourite.</em></h2></div><label className="search-box"><Search size={15} /><input value={movieQuery} onChange={(event) => setMovieQuery(event.target.value)} placeholder="Search films" aria-label="Search films" /></label></div>
         {movieError ? <p className="catalog-message">{movieError}</p> : movies.length ? <div className="movie-grid">{movies.map((movie, index) => <article className={`movie-card tone-${index % 4}`} key={movie.id}><div className="movie-art"><span className="movie-cert">{movie.certificate || 'NOW SHOWING'}</span><span className="movie-number">0{index + 1}</span><strong>{movie.title}</strong><small>{movie.genre.toUpperCase()} · {movie.language.toUpperCase()}</small></div><div className="movie-details"><span><Clock3 size={13} /> {Math.floor(movie.durationMinutes / 60)}h {movie.durationMinutes % 60}m</span><span>{movie.releaseDate}</span></div><p>{movie.synopsis}</p><button className="showtimes-button" onClick={() => setSelectedMovie(movie)}>{selectedMovie?.id === movie.id ? 'Showtimes selected' : 'View showtimes'} <ArrowRight size={13} /></button></article>)}</div> : <p className="catalog-message">No films match that search yet.</p>}
@@ -159,7 +162,7 @@ function App() {
         <div className="welcome-panel"><div className="section-tag"><span className="tag-spark">✳</span> A LITTLE SOMETHING FOR EVERY MOOD</div><h2>Stories worth<br />stepping out for.</h2><p className="welcome-description">Find the film, pick your seats, and leave the rest to us. The opening credits are closer than you think.</p><div className="feature-list"><div><span className="feature-icon"><Ticket size={17} /></span><span><b>Your seat, your choice</b><small>Find the perfect spot in the house.</small></span></div><div><span className="feature-icon"><Popcorn size={17} /></span><span><b>A smoother kind of movie night</b><small>Your tickets, all in one place.</small></span></div></div><div className="quote-note"><span>“</span><p>Popcorn tastes better when<br />you book ahead.</p><i>— SOMEONE WISE</i></div></div>
 
           <section className="auth-card" aria-label={mode === 'login' ? 'Sign in' : 'Create account'}>
-            {user ? <div className="signed-in"><div className="success-icon"><Check size={24} /></div><div className="card-kicker">YOU'RE ON THE LIST</div><h2>Welcome in,<br /><span>{user.fullName?.split(' ')[0]}.</span></h2><p>Your CineReserve account is ready. Movie discovery and showtimes are the next modules on the way.</p><div className="account-row"><span className="avatar large">{user.fullName?.[0]}</span><span><b>{user.fullName}</b><small>{user.email}</small></span><span className="role-pill">{user.role}</span></div><button className="primary-button" onClick={signOut}>Sign out <ArrowRight size={16} /></button></div> : <>
+            {user ? <div className="signed-in"><div className="success-icon"><Check size={24} /></div><div className="card-kicker">YOU'RE ON THE LIST</div><h2>Welcome in,<br /><span>{user.fullName?.split(' ')[0]}.</span></h2><p>Your CineReserve account is ready. Browse showtimes, book seats, and find your tickets in one place.</p><div className="account-row"><span className="avatar large">{user.fullName?.[0]}</span><span><b>{user.fullName}</b><small>{user.email}</small></span><span className="role-pill">{user.role}</span></div><button className="primary-button" onClick={signOut}>Sign out <ArrowRight size={16} /></button></div> : <>
               <div className="card-topline"><span className="card-kicker">{mode === 'register' ? 'YOUR FRONT ROW STARTS HERE' : 'WELCOME BACK, CINEPHILE'}</span><span className="card-icon"><Clapperboard size={17} /></span></div>
               <h2>{mode === 'register' ? <>Create your<br /><span>movie account.</span></> : <>Your next story<br /><span>starts here.</span></>}</h2>
               <p className="card-intro">{mode === 'register' ? 'One account. All the films you love.' : 'Sign in to pick up where the previews left off.'}</p>
@@ -176,6 +179,7 @@ function App() {
           </section>
       </section>
 
+      </>}
       <footer className="footer" id="experience"><a className="brand footer-brand" href="#home"><span className="brand-mark"><Clapperboard size={17} /></span><span>cine<span className="brand-light">reserve</span></span></a><span>Good stories stay with you.</span><button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>BACK TO TOP <ArrowLeft size={13} /></button><span className="footer-copy">© 2026 CINERESERVE</span></footer>
     </main>
   )

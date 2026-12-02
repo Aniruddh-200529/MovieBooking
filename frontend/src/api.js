@@ -1,5 +1,12 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
 
+export async function getMovies(filters = {}) {
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value))
+  const response = await fetch(`${API_URL}/movies${query.size ? `?${query}` : ''}`)
+  if (!response.ok) throw new Error('Movie listings are temporarily unavailable.')
+  return response.json()
+}
+
 export async function authenticate(mode, payload) {
   const response = await fetch(`${API_URL}/auth/${mode}`, {
     method: 'POST',

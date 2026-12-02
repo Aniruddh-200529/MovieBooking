@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Clapperboard, Eye, EyeOff, Film, LockKeyhole, Mail, MapPin, Popcorn, Sparkles, Ticket, UserRound } from 'lucide-react'
-import { authenticate, getCurrentUser } from './api.js'
+import { ArrowLeft, ArrowRight, Check, Clapperboard, Clock3, Eye, EyeOff, Film, LockKeyhole, Mail, MapPin, Popcorn, Search, Sparkles, Ticket, UserRound } from 'lucide-react'
+import { authenticate, getCurrentUser, getMovies } from './api.js'
 
 const initialForm = { fullName: '', email: '', password: '' }
 
@@ -11,11 +11,18 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [user, setUser] = useState(null)
+  const [movies, setMovies] = useState([])
+  const [movieQuery, setMovieQuery] = useState('')
+  const [movieError, setMovieError] = useState('')
 
   useEffect(() => {
     const token = localStorage.getItem('cinereserve_token')
     if (token) getCurrentUser(token).then(setUser).catch(() => localStorage.removeItem('cinereserve_token'))
   }, [])
+
+  useEffect(() => {
+    getMovies(movieQuery ? { q: movieQuery } : {}).then(setMovies).catch((problem) => setMovieError(problem.message))
+  }, [movieQuery])
 
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value })
   const switchMode = (next) => { setMode(next); setError('') }
@@ -57,8 +64,13 @@ function App() {
         <div className="hero-index"><span>01</span><i /><span>03</span></div>
       </section>
 
+      <section className="movie-section" id="movies">
+        <div className="movie-heading"><div><div className="section-tag"><span className="tag-spark">✳</span> NOW SHOWING</div><h2>Find your <em>next favourite.</em></h2></div><label className="search-box"><Search size={15} /><input value={movieQuery} onChange={(event) => setMovieQuery(event.target.value)} placeholder="Search films" aria-label="Search films" /></label></div>
+        {movieError ? <p className="catalog-message">{movieError}</p> : movies.length ? <div className="movie-grid">{movies.map((movie, index) => <article className={`movie-card tone-${index % 4}`} key={movie.id}><div className="movie-art"><span className="movie-cert">{movie.certificate || 'NOW SHOWING'}</span><span className="movie-number">0{index + 1}</span><strong>{movie.title}</strong><small>{movie.genre.toUpperCase()} · {movie.language.toUpperCase()}</small></div><div className="movie-details"><span><Clock3 size={13} /> {Math.floor(movie.durationMinutes / 60)}h {movie.durationMinutes % 60}m</span><span>{movie.releaseDate}</span></div><p>{movie.synopsis}</p></article>)}</div> : <p className="catalog-message">No films match that search yet.</p>}
+      </section>
+
       <section className="content-grid">
-        <div className="welcome-panel" id="movies"><div className="section-tag"><span className="tag-spark">✳</span> A LITTLE SOMETHING FOR EVERY MOOD</div><h2>Stories worth<br />stepping out for.</h2><p className="welcome-description">Find the film, pick your seats, and leave the rest to us. The opening credits are closer than you think.</p><div className="feature-list"><div><span className="feature-icon"><Ticket size={17} /></span><span><b>Your seat, your choice</b><small>Find the perfect spot in the house.</small></span></div><div><span className="feature-icon"><Popcorn size={17} /></span><span><b>A smoother kind of movie night</b><small>Your tickets, all in one place.</small></span></div></div><div className="quote-note"><span>“</span><p>Popcorn tastes better when<br />you book ahead.</p><i>— SOMEONE WISE</i></div></div>
+        <div className="welcome-panel"><div className="section-tag"><span className="tag-spark">✳</span> A LITTLE SOMETHING FOR EVERY MOOD</div><h2>Stories worth<br />stepping out for.</h2><p className="welcome-description">Find the film, pick your seats, and leave the rest to us. The opening credits are closer than you think.</p><div className="feature-list"><div><span className="feature-icon"><Ticket size={17} /></span><span><b>Your seat, your choice</b><small>Find the perfect spot in the house.</small></span></div><div><span className="feature-icon"><Popcorn size={17} /></span><span><b>A smoother kind of movie night</b><small>Your tickets, all in one place.</small></span></div></div><div className="quote-note"><span>“</span><p>Popcorn tastes better when<br />you book ahead.</p><i>— SOMEONE WISE</i></div></div>
 
           <section className="auth-card" aria-label={mode === 'login' ? 'Sign in' : 'Create account'}>
             {user ? <div className="signed-in"><div className="success-icon"><Check size={24} /></div><div className="card-kicker">YOU'RE ON THE LIST</div><h2>Welcome in,<br /><span>{user.fullName?.split(' ')[0]}.</span></h2><p>Your CineReserve account is ready. Movie discovery and showtimes are the next modules on the way.</p><div className="account-row"><span className="avatar large">{user.fullName?.[0]}</span><span><b>{user.fullName}</b><small>{user.email}</small></span><span className="role-pill">{user.role}</span></div><button className="primary-button" onClick={signOut}>Sign out <ArrowRight size={16} /></button></div> : <>

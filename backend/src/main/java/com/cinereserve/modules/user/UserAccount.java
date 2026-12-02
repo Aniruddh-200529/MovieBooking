@@ -49,4 +49,5 @@ public class UserAccount {
     public String getPasswordHash() { return passwordHash; }
     public UserRole getRole() { return role; }
     public Instant getCreatedAt() { return createdAt; }
+    public void promoteToAdmin() { this.role = UserRole.ADMIN; }
 }

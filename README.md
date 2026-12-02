@@ -8,7 +8,7 @@ CineReserve is a modular movie ticket booking application. The implementation fo
 | --- | --- | --- | --- |
 | Repository foundation | `main` / `develop` | Monorepo layout, local MySQL, module boundaries | In progress |
 | User management | `feature/user-management` | Registration, login, JWT, roles, profile | In progress |
-| Movie management | `feature/movie-management` | Movie catalogue and discovery | Planned |
+| Movie management | `feature/movie-management` | Movie catalogue and discovery | Implemented |
 | Theatre management | `feature/theatre-management` | Theatres, screens, seats | Planned |
 | Show management | `feature/show-management` | Schedules, pricing, overlap prevention | Planned |
 | Seat management | `feature/seat-management` | Per-show seat inventory and expiring locks | Planned |
@@ -55,6 +55,8 @@ From `frontend/`, run `npm install` and then `npm run dev`. Open `http://localho
 - `GET /api/users/me` — return the signed-in account (requires `Authorization: Bearer <token>`).
 
 The first module creates customer accounts only. Admin access will be provisioned through a controlled operator process in the admin module; public registration cannot assign elevated roles.
+
+For local admin access, set `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 8 characters), and optionally `ADMIN_NAME` before starting the backend. The admin account is created once and is not overwritten on later starts. Do not use these local values in production.
 
 ## Configuration
 

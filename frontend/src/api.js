@@ -7,6 +7,18 @@ export async function getMovies(filters = {}) {
   return response.json()
 }
 
+export async function getTheatres() {
+  const response = await fetch(`${API_URL}/theatres`)
+  if (!response.ok) throw new Error('Theatre listings are temporarily unavailable.')
+  return response.json()
+}
+
+export async function getShows(movieId) {
+  const response = await fetch(`${API_URL}/shows?movieId=${encodeURIComponent(movieId)}`)
+  if (!response.ok) throw new Error('Showtimes are temporarily unavailable.')
+  return response.json()
+}
+
 export async function authenticate(mode, payload) {
   const response = await fetch(`${API_URL}/auth/${mode}`, {
     method: 'POST',

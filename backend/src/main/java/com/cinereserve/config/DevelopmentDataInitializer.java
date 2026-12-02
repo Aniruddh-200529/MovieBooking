@@ -10,6 +10,8 @@ import com.cinereserve.modules.theatre.CinemaScreen;
 import com.cinereserve.modules.theatre.ScreenRepository;
 import com.cinereserve.modules.theatre.ScreenSeat;
 import com.cinereserve.modules.theatre.ScreenSeatRepository;
+import com.cinereserve.modules.show.MovieShow;
+import com.cinereserve.modules.show.ShowRepository;
 import java.time.LocalDate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
@@ -21,7 +23,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 public class DevelopmentDataInitializer {
     @Bean
     ApplicationRunner initializeDemoData(MovieRepository movies, UserRepository users, PasswordEncoder passwords,
-            TheatreRepository theatres, ScreenRepository screens, ScreenSeatRepository screenSeats,
+            TheatreRepository theatres, ScreenRepository screens, ScreenSeatRepository screenSeats, ShowRepository shows,
             @Value("${app.admin.email:}") String adminEmail,
             @Value("${app.admin.password:}") String adminPassword,
             @Value("${app.admin.name:Site Admin}") String adminName) {
@@ -41,6 +43,17 @@ public class DevelopmentDataInitializer {
                     for (int number = 1; number <= 8; number++) layout.add(new ScreenSeat(screen.getId(), String.valueOf(row), number, category));
                 }
                 screenSeats.saveAll(layout);
+            }
+            if (shows.count() == 0 && !movies.findAll().isEmpty() && !screens.findAll().isEmpty()) {
+                var movieList = movies.findAll().stream().filter(com.cinereserve.modules.movie.Movie::isActive).toList();
+                var screen = screens.findAll().getFirst();
+                var theatreId = screen.getTheatreId();
+                for (int index = 0; index < movieList.size(); index++) {
+                    shows.save(new MovieShow(movieList.get(index).getId(), theatreId, screen.getId(),
+                            LocalDate.now().plusDays(index + 1L).atTime(19, 0),
+                            LocalDate.now().plusDays(index + 1L).atTime(19, 0).plusMinutes(movieList.get(index).getDurationMinutes() + 20L),
+                            25000, 35000, 50000));
+                }
             }
             if (adminEmail != null && !adminEmail.isBlank() && adminPassword != null && !adminPassword.isBlank()
                     && !users.existsByEmail(adminEmail.trim().toLowerCase())) {

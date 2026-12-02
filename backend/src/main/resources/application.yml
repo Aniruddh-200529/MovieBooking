@@ -27,3 +27,5 @@ app:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
     name: ${ADMIN_NAME:Site Admin}
+  show:
+    turnaround-minutes: ${SHOW_TURNAROUND_MINUTES:20}

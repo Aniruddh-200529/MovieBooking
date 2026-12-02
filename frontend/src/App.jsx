@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Clapperboard, Clock3, Eye, EyeOff, Film, LockKeyhole, Mail, MapPin, Popcorn, Search, Sparkles, Ticket, UserRound } from 'lucide-react'
-import { authenticate, getCurrentUser, getMovies } from './api.js'
+import { authenticate, getCurrentUser, getMovies, getShows, getTheatres } from './api.js'
 
 const initialForm = { fullName: '', email: '', password: '' }
 
@@ -14,6 +14,9 @@ function App() {
   const [movies, setMovies] = useState([])
   const [movieQuery, setMovieQuery] = useState('')
   const [movieError, setMovieError] = useState('')
+  const [theatres, setTheatres] = useState([])
+  const [selectedMovie, setSelectedMovie] = useState(null)
+  const [shows, setShows] = useState([])
 
   useEffect(() => {
     const token = localStorage.getItem('cinereserve_token')
@@ -23,6 +26,12 @@ function App() {
   useEffect(() => {
     getMovies(movieQuery ? { q: movieQuery } : {}).then(setMovies).catch((problem) => setMovieError(problem.message))
   }, [movieQuery])
+
+  useEffect(() => { getTheatres().then(setTheatres).catch(() => setTheatres([])) }, [])
+  useEffect(() => {
+    if (!selectedMovie) return setShows([])
+    getShows(selectedMovie.id).then(setShows).catch(() => setShows([]))
+  }, [selectedMovie])
 
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value })
   const switchMode = (next) => { setMode(next); setError('') }
@@ -66,7 +75,8 @@ function App() {
 
       <section className="movie-section" id="movies">
         <div className="movie-heading"><div><div className="section-tag"><span className="tag-spark">✳</span> NOW SHOWING</div><h2>Find your <em>next favourite.</em></h2></div><label className="search-box"><Search size={15} /><input value={movieQuery} onChange={(event) => setMovieQuery(event.target.value)} placeholder="Search films" aria-label="Search films" /></label></div>
-        {movieError ? <p className="catalog-message">{movieError}</p> : movies.length ? <div className="movie-grid">{movies.map((movie, index) => <article className={`movie-card tone-${index % 4}`} key={movie.id}><div className="movie-art"><span className="movie-cert">{movie.certificate || 'NOW SHOWING'}</span><span className="movie-number">0{index + 1}</span><strong>{movie.title}</strong><small>{movie.genre.toUpperCase()} · {movie.language.toUpperCase()}</small></div><div className="movie-details"><span><Clock3 size={13} /> {Math.floor(movie.durationMinutes / 60)}h {movie.durationMinutes % 60}m</span><span>{movie.releaseDate}</span></div><p>{movie.synopsis}</p></article>)}</div> : <p className="catalog-message">No films match that search yet.</p>}
+        {movieError ? <p className="catalog-message">{movieError}</p> : movies.length ? <div className="movie-grid">{movies.map((movie, index) => <article className={`movie-card tone-${index % 4}`} key={movie.id}><div className="movie-art"><span className="movie-cert">{movie.certificate || 'NOW SHOWING'}</span><span className="movie-number">0{index + 1}</span><strong>{movie.title}</strong><small>{movie.genre.toUpperCase()} · {movie.language.toUpperCase()}</small></div><div className="movie-details"><span><Clock3 size={13} /> {Math.floor(movie.durationMinutes / 60)}h {movie.durationMinutes % 60}m</span><span>{movie.releaseDate}</span></div><p>{movie.synopsis}</p><button className="showtimes-button" onClick={() => setSelectedMovie(movie)}>{selectedMovie?.id === movie.id ? 'Showtimes selected' : 'View showtimes'} <ArrowRight size={13} /></button></article>)}</div> : <p className="catalog-message">No films match that search yet.</p>}
+        {selectedMovie && <div className="showtime-panel"><div><span className="card-kicker">PICK A SHOW</span><h3>{selectedMovie.title}</h3></div>{shows.length ? <div className="showtime-list">{shows.map((show) => { const theatre = theatres.find((item) => item.id === show.theatreId); return <button key={show.id} className="showtime-option"><b>{new Date(show.startsAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</b><span>{new Date(show.startsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span><small>{theatre?.name || 'Cinema'} · {theatre?.city || ''}</small></button> })}</div> : <p className="catalog-message">No upcoming showtimes yet. Please check back soon.</p>}</div>}
       </section>
 
       <section className="content-grid">

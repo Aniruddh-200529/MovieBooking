@@ -1,0 +1,22 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: cinereserve-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: cinereserve
+      MYSQL_USER: cinereserve
+      MYSQL_PASSWORD: cinereserve_local
+      MYSQL_ROOT_PASSWORD: root_local_only
+    ports:
+      - "3306:3306"
+    volumes:
+      - cinereserve_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  cinereserve_mysql:

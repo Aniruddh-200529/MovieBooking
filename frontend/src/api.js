@@ -70,6 +70,17 @@ export async function getTickets(reference, token) {
   return result
 }
 
+export async function getNotifications(token) {
+  const response = await fetch(`${API_URL}/notifications`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!response.ok) throw new Error('Notifications are temporarily unavailable.')
+  return response.json()
+}
+
+export async function markNotificationRead(id, token) {
+  const response = await fetch(`${API_URL}/notifications/${id}/read`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } })
+  if (!response.ok) throw new Error('The notification could not be updated.')
+}
+
 export async function authenticate(mode, payload) {
   const response = await fetch(`${API_URL}/auth/${mode}`, {
     method: 'POST',

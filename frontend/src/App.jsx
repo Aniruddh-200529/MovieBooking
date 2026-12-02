@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Clapperboard, Clock3, Eye, EyeOff, Film, LockKeyhole, Mail, MapPin, Popcorn, Search, Sparkles, Ticket, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bell, Check, Clapperboard, Clock3, Eye, EyeOff, Film, LockKeyhole, Mail, MapPin, Popcorn, Search, Sparkles, Ticket, UserRound } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
-import { authenticate, getCurrentUser, getMovies, getShows, getTheatres, getShowSeats, lockShowSeats, releaseShowSeats, createBooking, payForBooking, getTickets } from './api.js'
+import { authenticate, getCurrentUser, getMovies, getShows, getTheatres, getShowSeats, lockShowSeats, releaseShowSeats, createBooking, payForBooking, getTickets, getNotifications, markNotificationRead } from './api.js'
 
 const initialForm = { fullName: '', email: '', password: '' }
 
@@ -26,6 +26,8 @@ function App() {
   const [pendingBooking, setPendingBooking] = useState(null)
   const [paymentStatus, setPaymentStatus] = useState('')
   const [tickets, setTickets] = useState([])
+  const [notifications, setNotifications] = useState([])
+  const [notificationOpen, setNotificationOpen] = useState(false)
 
   useEffect(() => {
     const token = localStorage.getItem('cinereserve_token')
@@ -37,6 +39,10 @@ function App() {
   }, [movieQuery])
 
   useEffect(() => { getTheatres().then(setTheatres).catch(() => setTheatres([])) }, [])
+  useEffect(() => {
+    if (user) getNotifications(localStorage.getItem('cinereserve_token')).then(setNotifications).catch(() => setNotifications([]))
+    else setNotifications([])
+  }, [user])
   useEffect(() => {
     if (!selectedMovie) return setShows([])
     getShows(selectedMovie.id).then(setShows).catch(() => setShows([]))
@@ -117,12 +123,20 @@ function App() {
     } catch (problem) { setSeatNotice(problem.message) } finally { setSeatBusy(false) }
   }
 
+  async function readNotification(notification) {
+    if (!notification.unread) return
+    try {
+      await markNotificationRead(notification.id, localStorage.getItem('cinereserve_token'))
+      setNotifications((current) => current.map((item) => item.id === notification.id ? { ...item, unread: false } : item))
+    } catch {}
+  }
+
   return (
     <main className="page-shell">
       <header className="topbar">
         <a className="brand" href="#home" aria-label="CineReserve home"><span className="brand-mark"><Clapperboard size={19} strokeWidth={2.3} /></span><span>cine<span className="brand-light">reserve</span></span></a>
         <div className="location-pill"><MapPin size={14} /><span>Choose your city</span><span className="location-dot" /></div>
-        <nav className="top-links"><a href="#movies">Movies</a><a href="#experience">Experience</a>{user ? <button className="profile-chip" onClick={signOut}><span className="avatar">{user.fullName?.[0]}</span><span>{user.fullName?.split(' ')[0]}</span><span className="signout">Sign out</span></button> : <button className="nav-signin" onClick={() => switchMode('login')}>Sign in <ArrowRight size={14} /></button>}</nav>
+        <nav className="top-links"><a href="#movies">Movies</a><a href="#experience">Experience</a>{user ? <><div className="notification-wrap"><button className="notification-button" aria-label="Notifications" onClick={() => setNotificationOpen(!notificationOpen)}><Bell size={16} />{notifications.some((item) => item.unread) && <i />}</button>{notificationOpen && <div className="notification-popover"><b>Your updates</b>{notifications.length ? notifications.slice(0,5).map((item) => <button key={item.id} className={`notification-item ${item.unread ? 'unread' : ''}`} onClick={() => readNotification(item)}><strong>{item.title}</strong><span>{item.message}</span><small>{new Date(item.createdAt).toLocaleString()}</small></button>) : <p>You’re all caught up.</p>}</div>}</div><button className="profile-chip" onClick={signOut}><span className="avatar">{user.fullName?.[0]}</span><span>{user.fullName?.split(' ')[0]}</span><span className="signout">Sign out</span></button></> : <button className="nav-signin" onClick={() => switchMode('login')}>Sign in <ArrowRight size={14} /></button>}</nav>
       </header>
 
       <section className="hero" id="home">

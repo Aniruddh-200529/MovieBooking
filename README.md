@@ -15,7 +15,7 @@ CineReserve is a modular movie ticket booking application. The implementation fo
 | Booking management | `feature/booking-management` | Pending/confirmed bookings and cancellation | Implemented |
 | Payment management | `feature/payment-management` | Provider contract, demo provider, gateway integration | Implemented (demo provider) |
 | Ticket management | `feature/ticket-management` | Ticket references, QR codes, validation | Implemented |
-| Notification management | `feature/notification-management` | Booking and cancellation notices | Planned |
+| Notification management | `feature/notification-management` | Booking and cancellation notices | Implemented (in-app; SMTP optional) |
 | Admin dashboard | `feature/admin-dashboard` | Operations and reporting UI | Planned |
 | Orchestration | `feature/orchestration` | Booking workflow, recovery and compensation | Planned |
 
@@ -59,6 +59,8 @@ The first module creates customer accounts only. Admin access will be provisione
 For local admin access, set `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 8 characters), and optionally `ADMIN_NAME` before starting the backend. The admin account is created once and is not overwritten on later starts. Do not use these local values in production.
 
 Checkout currently uses an explicit demo payment provider. It records successful/declined demo attempts and simulated refunds; it does not charge money. A live gateway adapter and webhook signature verification require gateway credentials and should be enabled only for a configured provider.
+
+Notifications appear in the signed-in inbox. Email delivery is optional; set `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM` to enable SMTP. Without those settings, notifications remain in-app and delivery is recorded as simulated.
 
 ## Configuration
 

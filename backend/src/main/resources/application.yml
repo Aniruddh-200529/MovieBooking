@@ -16,6 +16,17 @@ spring:
         format_sql: true
   jackson:
     default-property-inclusion: non_null
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:no-reply@cinereserve.local}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls.enable: true
 app:
   cors:
     allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
@@ -32,3 +43,5 @@ app:
   seats:
     lock-minutes: ${SEAT_LOCK_MINUTES:5}
     expiry-scan-ms: ${SEAT_EXPIRY_SCAN_MS:30000}
+  notifications:
+    scan-ms: ${NOTIFICATION_SCAN_MS:10000}

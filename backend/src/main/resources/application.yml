@@ -1,0 +1,49 @@
+server:
+  port: ${PORT:8080}
+spring:
+  application:
+    name: cinereserve-api
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/cinereserve?createDatabaseIfNotExist=true&serverTimezone=UTC}
+    username: ${DB_USERNAME:cinereserve}
+    password: ${DB_PASSWORD:cinereserve_local}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+  jackson:
+    default-property-inclusion: non_null
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:no-reply@cinereserve.local}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls.enable: true
+app:
+  cors:
+    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+  jwt:
+    # Replace with a random secret of at least 32 bytes outside local development.
+    secret: ${JWT_SECRET:local-development-secret-change-me-32-bytes-minimum}
+    expiration: ${JWT_EXPIRATION_MS:86400000}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    name: ${ADMIN_NAME:Site Admin}
+  show:
+    turnaround-minutes: ${SHOW_TURNAROUND_MINUTES:20}
+  seats:
+    lock-minutes: ${SEAT_LOCK_MINUTES:5}
+    expiry-scan-ms: ${SEAT_EXPIRY_SCAN_MS:30000}
+  notifications:
+    scan-ms: ${NOTIFICATION_SCAN_MS:10000}
+  bookings:
+    expiry-scan-ms: ${BOOKING_EXPIRY_SCAN_MS:30000}

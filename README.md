@@ -156,7 +156,42 @@ npm run build
 
 `backend/scripts/Run-LiveEdgeCases.ps1` exercises eight API/database scenarios, including race conditions, payment compensation, expired holds, show cancellation/refunds, past shows, stale seat selection, and repeated cancellation. It intentionally writes test data and creates a temporary MySQL trigger for payment-failure injection. Run it only against a dedicated disposable schema and a test API instance, never against production or a user's real database.
 
-The script expects the test API on port `8081`, seeded demo data, a test admin account, and the Compose MySQL container. Set `EDGE_TEST_DATABASE` to an isolated schema named `cinereserve_edge_*`, `EDGE_TEST_ADMIN_EMAIL`, `EDGE_TEST_ADMIN_PASSWORD`, `EDGE_TEST_MYSQL_ROOT_PASSWORD`, and `EDGE_TEST_MYSQL_CONTAINER` before running it. Configure that second API instance to use the isolated schema and the same test-admin credentials.
+The script expects the test API on port `8081`, seeded demo data, a test admin account, and the Compose MySQL container. The script does not create or remove its schema. With the default local Compose credentials, create a disposable schema and grant the app user access:
+
+```powershell
+docker exec cinereserve-mysql mysql -uroot -plocal_root_only -e "CREATE DATABASE cinereserve_edge_manual; GRANT ALL PRIVILEGES ON cinereserve_edge_manual.* TO 'cinereserve'@'%';"
+```
+
+In a second terminal, run the API against that schema with a test-only admin account:
+
+```powershell
+$env:PORT = '8081'
+$env:DB_URL = 'jdbc:mysql://localhost:3306/cinereserve_edge_manual?serverTimezone=UTC'
+$env:DB_USERNAME = 'cinereserve'
+$env:DB_PASSWORD = 'cinereserve_local'
+$env:ADMIN_EMAIL = 'edge-admin@example.test'
+$env:ADMIN_PASSWORD = 'choose-a-test-password'
+mvn -f backend\pom.xml spring-boot:run
+```
+
+Once the API is ready, run the harness in another terminal:
+
+```powershell
+$env:EDGE_TEST_DATABASE = 'cinereserve_edge_manual'
+$env:EDGE_TEST_ADMIN_EMAIL = 'edge-admin@example.test'
+$env:EDGE_TEST_ADMIN_PASSWORD = 'choose-a-test-password'
+$env:EDGE_TEST_MYSQL_ROOT_PASSWORD = 'local_root_only'
+$env:EDGE_TEST_MYSQL_CONTAINER = 'cinereserve-mysql'
+.\backend\scripts\Run-LiveEdgeCases.ps1
+```
+
+Stop the test API and drop the disposable schema when finished:
+
+```powershell
+docker exec cinereserve-mysql mysql -uroot -plocal_root_only -e "DROP DATABASE cinereserve_edge_manual;"
+```
+
+Change the example database credentials if Compose was configured with custom values.
 
 ## API overview
 

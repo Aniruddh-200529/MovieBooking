@@ -1,76 +1,183 @@
-# CineReserve
+# MovieBooking (CineReserve)
 
-CineReserve is a modular movie ticket booking application. It follows the agreed React + Vite, Java 21 + Spring Boot, MySQL, and REST architecture. Business capabilities live in a modular monolith; the booking coordinator persists workflow state and performs compensation when a step fails.
+CineReserve is an end-to-end movie ticket booking application. Customers can find films, choose a cinema and show, reserve seats, complete a demo checkout, and access tickets. Administrators can manage the catalogue and venues, monitor bookings, validate tickets, and cancel shows with booking, refund, and ticket cleanup.
 
-## Development roadmap
+## Contents
 
-| Milestone | Branch | Scope | Status |
-| --- | --- | --- | --- |
-| Repository foundation | `main` / `develop` | Monorepo layout, local MySQL, module boundaries | Implemented |
-| User management | `feature/user-management` | Registration, login, JWT, roles, profile | Implemented |
-| Movie management | `feature/movie-management` | Movie catalogue and discovery | Implemented |
-| Theatre management | `feature/theatre-management` | Theatres, screens, seats | Implemented |
-| Show management | `feature/show-management` | Schedules, pricing, overlap prevention | Implemented |
-| Seat management | `feature/seat-management` | Per-show seat inventory and expiring locks | Implemented |
-| Booking management | `feature/booking-management` | Pending/confirmed bookings and cancellation | Implemented |
-| Payment management | `feature/payment-management` | Provider contract, demo provider, gateway integration | Implemented (demo provider) |
-| Ticket management | `feature/ticket-management` | Ticket references, QR codes, validation | Implemented |
-| Notification management | `feature/notification-management` | Booking and cancellation notices | Implemented (in-app; SMTP optional) |
-| Admin dashboard | `feature/admin-dashboard` | Operations and reporting UI | Implemented |
-| Orchestration | `feature/orchestration` | Booking workflow, recovery and compensation | Implemented |
+- [Features](#features)
+- [Architecture](#architecture)
+- [Repository layout](#repository-layout)
+- [Branches](#branches)
+- [Run locally](#run-locally)
+- [Configuration](#configuration)
+- [Test](#test)
+- [API overview](#api-overview)
+- [Payment and email behavior](#payment-and-email-behavior)
 
-## Branch workflow
+## Features
 
-`main` is the stable release line, `develop` is the integration line, and each feature branch owns one module. Start each module from the current `develop` branch, complete its API and persistence contract, then merge it into `develop` before starting dependent modules. Promote integrated, reviewable increments to `main`.
+- Customer registration, login, JWT authentication, and role-based authorization.
+- Movie discovery and showtime browsing.
+- Theatre, screen, and seat-layout management.
+- Per-show seat inventory with expiring holds and concurrency protection.
+- Idempotent pending bookings and checkout workflows.
+- Payment workflow with an injectable demo provider and compensating refund behavior.
+- Ticket issuance, QR verification codes, one-time validation, and cancellation invalidation.
+- In-app booking, cancellation, and refund notifications; optional SMTP delivery.
+- Admin dashboard for catalogue operations, booking monitoring, ticket validation, and show scheduling.
+- Dedicated show-cancellation workflow that hides a show from new bookings, cancels active bookings, refunds captured demo payments, voids tickets, notifies customers, and retries incomplete work.
+- OpenAPI documentation and a live edge-case harness.
+
+## Architecture
+
+The backend is a Spring Boot modular monolith. Domain code is grouped by capability under `backend/src/main/java/com/cinereserve/modules/`; shared authentication and runtime configuration live under `config/`. The booking workflow coordinator persists its progress and applies compensating actions when a later step fails. MySQL stores application data; JPA manages persistence. The React/Vite client calls the REST API.
+
+```text
+frontend (React + Vite)
+        │ JSON REST + JWT
+        ▼
+backend (Java 21 + Spring Boot)
+  user · movie · theatre · show · seat · booking
+  payment · ticket · notification · orchestration · admin
+        │ JPA
+        ▼
+MySQL 8.4 (Docker Compose)
+```
 
 ## Repository layout
 
 ```text
-frontend/       React customer/admin web app
-backend/        Spring Boot modular monolith
-infra/          Local development services
+backend/            Spring Boot API, domain modules, and edge-test harness
+frontend/           React customer and admin application
+docker-compose.yml  Local MySQL service and persistent data volume
 ```
 
-## Local prerequisites
+## Branches
+
+- `main` is the stable, runnable software line.
+- `develop` is the integration line for completed and in-progress module work.
+- `feature/<module>` branches hold the module implementation history. The repository includes branches for user, movie, theatre, show, seat, booking, payment, ticket, notification, admin dashboard, orchestration, and show cancellation.
+
+Start new module work from `develop`, commit it on a focused `feature/<module>` branch, merge it back to `develop`, and promote a verified release from `develop` to `main`. The branches are pushed individually so the implementation history remains reviewable.
+
+## Run locally
+
+### Prerequisites
 
 - Java 21
-- Maven 3.9+
-- Node.js 20+
-- Docker Desktop (for MySQL)
+- Maven 3.9 or later
+- Node.js 20 or later with npm
+- Docker Desktop with Docker Compose
 
-Start the database with `docker compose -f infra/compose.yaml up -d`.
+### 1. Start MySQL
 
-### Backend
+From the repository root:
 
-From `backend/`, run `mvn spring-boot:run`. The API listens on `http://localhost:8080`.
+```powershell
+docker compose up -d mysql
+docker compose ps
+```
 
-### Frontend
+Wait for `cinereserve-mysql` to report healthy. The default local database is `cinereserve` on port `3306`; Compose persists its data in the `cinereserve-mysql-data` volume.
 
-From `frontend/`, run `npm install` and then `npm run dev`. Open `http://localhost:5173`.
+### 2. Start the API
 
-### First API endpoints
+Set an admin login before starting the backend. Public registration only creates customer accounts.
 
-- `POST /api/auth/register` — create a customer account and return a bearer token.
-- `POST /api/auth/login` — authenticate and return a bearer token.
-- `GET /api/users/me` — return the signed-in account (requires `Authorization: Bearer <token>`).
-- `GET /api/movies` and `GET /api/shows?movieId=<id>` — browse films and upcoming showtimes.
-- `GET /api/shows/<id>/seats` — view show-specific seat availability.
-- `POST /api/bookings` — create a pending booking (JWT plus an `Idempotency-Key` header).
-- `POST /api/checkout/bookings/<reference>` — run the payment/confirmation/ticket workflow.
-- `GET /api/bookings` — view the signed-in customer's booking history.
+```powershell
+$env:ADMIN_EMAIL = 'admin@example.test'
+$env:ADMIN_PASSWORD = 'choose-a-local-password'
+cd backend
+mvn spring-boot:run
+```
 
-Public registration creates customer accounts only. Admin access is provisioned at backend startup through environment configuration; public registration cannot assign elevated roles.
+The API runs at `http://localhost:8080`. If Maven is not installed, use the bundled Windows Maven command from the repository root:
 
-For local admin access, set `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 8 characters), and optionally `ADMIN_NAME` before starting the backend. The admin account is created once and is not overwritten on later starts. Do not use these local values in production.
+```powershell
+.\.tools\apache-maven-3.9.9\bin\mvn.cmd -f backend\pom.xml spring-boot:run
+```
 
-Show schedules use the configured theatre-local time zone. The default is `Asia/Kolkata`; set `APP_TIME_ZONE` before starting the backend to use another zone.
+The development initializer creates sample films, a cinema, a screen, seats, and upcoming shows on an empty database. It creates the configured admin user once; changing the environment password later does not reset an existing account.
 
-Checkout currently uses an explicit demo payment provider. It records successful/declined demo attempts and simulated refunds; it does not charge money. A live gateway adapter and webhook signature verification require gateway credentials and should be enabled only for a configured provider.
+### 3. Start the frontend
 
-Notifications appear in the signed-in inbox. Email delivery is optional; set `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM` to enable SMTP. Without those settings, notifications remain in-app and delivery is recorded as simulated.
+In another terminal:
 
-OpenAPI documentation is available at `http://localhost:8080/swagger-ui/index.html` when the backend is running.
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5173`. The API defaults to `http://localhost:8080/api`; copy `frontend/.env.example` to `frontend/.env.local` to override `VITE_API_URL`.
 
 ## Configuration
 
-Never commit real credentials or payment secrets. Local configuration belongs in environment variables or an untracked `.env` file. The application will ship with a demo payment provider only; real payments require explicit gateway credentials and webhook verification.
+The backend accepts the following environment variables. The defaults are for local development only.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `8080` | API port |
+| `DB_URL` | `jdbc:mysql://localhost:3306/cinereserve?createDatabaseIfNotExist=true&serverTimezone=UTC` | JDBC connection URL |
+| `DB_USERNAME` | `cinereserve` | Database user |
+| `DB_PASSWORD` | `cinereserve_local` | Database password |
+| `ADMIN_EMAIL` | unset | Create the initial admin account |
+| `ADMIN_PASSWORD` | unset | Initial admin password (at least 8 characters) |
+| `ADMIN_NAME` | `Site Admin` | Initial admin display name |
+| `JWT_SECRET` | local development value | JWT signing secret; use a unique secret of at least 32 bytes outside development |
+| `JWT_EXPIRATION_MS` | `86400000` | Token lifetime in milliseconds |
+| `FRONTEND_ORIGIN` | `http://localhost:5173` | Allowed browser origin |
+| `SEAT_LOCK_MINUTES` | `5` | Seat-hold duration |
+| `SEAT_EXPIRY_SCAN_MS` | `30000` | Seat-hold cleanup interval |
+| `BOOKING_EXPIRY_SCAN_MS` | `30000` | Pending-booking cleanup interval |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | unset | Optional SMTP delivery settings |
+
+Docker Compose database defaults can be overridden with `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, and `MYSQL_PORT`. Do not use the checked-in local defaults or the development JWT secret for a public deployment. Keep real credentials in environment variables or an ignored `.env` file; never commit secrets.
+
+## Test
+
+Backend unit and repository tests use an isolated in-memory H2 database:
+
+```powershell
+cd backend
+mvn test
+```
+
+Frontend tests and production build:
+
+```powershell
+cd frontend
+npm ci
+npm test
+npm run build
+```
+
+### Live edge cases
+
+`backend/scripts/Run-LiveEdgeCases.ps1` exercises eight API/database scenarios, including race conditions, payment compensation, expired holds, show cancellation/refunds, past shows, stale seat selection, and repeated cancellation. It intentionally writes test data and creates a temporary MySQL trigger for payment-failure injection. Run it only against a dedicated disposable schema and a test API instance, never against production or a user's real database.
+
+The script expects the test API on port `8081`, seeded demo data, a test admin account, and the Compose MySQL container. Set `EDGE_TEST_DATABASE` to an isolated schema named `cinereserve_edge_*`, `EDGE_TEST_ADMIN_EMAIL`, `EDGE_TEST_ADMIN_PASSWORD`, `EDGE_TEST_MYSQL_ROOT_PASSWORD`, and `EDGE_TEST_MYSQL_CONTAINER` before running it. Configure that second API instance to use the isolated schema and the same test-admin credentials.
+
+## API overview
+
+All API routes are under `/api`. Interactive API documentation is available at `http://localhost:8080/swagger-ui/index.html` while the backend is running.
+
+| Capability | Routes |
+| --- | --- |
+| Authentication | `POST /auth/register`, `POST /auth/login`, `GET /users/me` |
+| Catalogue | `GET /movies`, `GET /theatres`, `GET /shows`, `GET /shows/{id}/seats` |
+| Seat holds | `POST /shows/{id}/seats/lock`, `DELETE /shows/{id}/seats/lock` |
+| Booking | `POST /bookings`, `GET /bookings`, `GET /bookings/{reference}` |
+| Checkout | `POST /checkout/bookings/{reference}` |
+| Tickets | `GET /tickets/bookings/{reference}`, admin `POST /tickets/validate` |
+| Payments and notices | `GET /payments/bookings/{reference}`, `GET /notifications` |
+| Admin operations | `/admin/dashboard`, admin movie/theatre/show management |
+| Show cancellation | Admin `POST /shows/{id}/cancel`; admin `GET /shows/admin` |
+
+Protected routes require `Authorization: Bearer <token>`. Booking creation requires an `Idempotency-Key` header. Admin routes require an account with the `ADMIN` role.
+
+## Payment and email behavior
+
+The default payment provider is a demo provider. Checkout records simulated success or decline outcomes; it does not charge money. A real payment gateway requires a provider adapter, credentials, webhook signature checks, and separate deployment configuration. Show-cancellation refunds are simulated by the demo provider as well.
+
+Notifications are stored in the in-app inbox. If SMTP settings are absent, delivery is recorded as simulated and no external email is sent.

@@ -21,3 +21,6 @@ Thumbs.db
 
 # Local build tools
 .tools/
+
+# Generated project archive
+MovieBooking.zip

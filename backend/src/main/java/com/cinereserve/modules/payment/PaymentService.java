@@ -45,4 +45,12 @@ public class PaymentService {
         if(provider.refund(reference,charge.getPaymentReference(),charge.getAmountPaise())){refund.succeed();charge.refunded();}else refund.fail("Refund provider rejected the request.");
         return PaymentView.from(refund);
     }
+
+    @Transactional
+    public java.util.Optional<PaymentView> refundCapturedIfAny(String bookingReference,String email){
+        bookings.get(bookingReference,email);
+        boolean captured=payments.findFirstByBookingReferenceAndTypeAndStatusOrderByCreatedAtDesc(bookingReference,PaymentType.CHARGE,PaymentStatus.SUCCEEDED).isPresent()
+                ||payments.findFirstByBookingReferenceAndTypeAndStatusOrderByCreatedAtDesc(bookingReference,PaymentType.CHARGE,PaymentStatus.REFUNDED).isPresent();
+        return captured?java.util.Optional.of(refund(bookingReference,email)):java.util.Optional.empty();
+    }
 }

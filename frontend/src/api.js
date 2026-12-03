@@ -109,6 +109,8 @@ export const createAdminScreen = (token, theatreId, body) => adminRequest(`/thea
 export const createAdminSeatLayout = (token, theatreId, screenId, body) => adminRequest(`/theatres/${theatreId}/screens/${screenId}/seats`, token, 'POST', body)
 export const getTheatreScreens = (theatreId) => fetch(`${API_URL}/theatres/${theatreId}/screens`).then((response) => response.ok ? response.json() : Promise.reject(new Error('Could not load screens.')))
 export const createAdminShow = (token, body) => adminRequest('/shows', token, 'POST', body)
+export const getAdminShows = (token) => adminRequest('/shows/admin', token)
+export const cancelAdminShow = (token, showId, body) => adminRequest(`/shows/${showId}/cancel`, token, 'POST', body)
 export const validateAdminTicket = (token, verificationCode) => adminRequest('/tickets/validate', token, 'POST', { verificationCode })
 
 export async function authenticate(mode, payload) {

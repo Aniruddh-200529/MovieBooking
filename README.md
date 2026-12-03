@@ -27,6 +27,7 @@ CineReserve is an end-to-end movie ticket booking application. Customers can fin
 - Admin dashboard for catalogue operations, booking monitoring, ticket validation, and show scheduling.
 - Dedicated show-cancellation workflow that hides a show from new bookings, cancels active bookings, refunds captured demo payments, voids tickets, notifies customers, and retries incomplete work.
 - OpenAPI documentation and a live edge-case harness.
+- One-command Docker startup with service health checks and browser launch.
 
 ## Architecture
 
@@ -47,9 +48,10 @@ MySQL 8.4 (Docker Compose)
 ## Repository layout
 
 ```text
-backend/            Spring Boot API, domain modules, and edge-test harness
-frontend/           React customer and admin application
-docker-compose.yml  Local MySQL service and persistent data volume
+backend/            Spring Boot API, Docker build, and edge-test harness
+frontend/           React app, production Docker build, and Nginx API proxy
+docker-compose.yml  MySQL, API, and web app services
+start.ps1           Windows launcher that starts and opens the full app
 ```
 
 ## Branches
@@ -62,7 +64,34 @@ Start new module work from `develop`, commit it on a focused `feature/<module>` 
 
 ## Run locally
 
-### Prerequisites
+### Quick start (Windows + Docker Desktop)
+
+Install and start Docker Desktop once. From the repository root, run:
+
+```powershell
+.\start.ps1
+```
+
+The launcher builds and starts MySQL, the API, and the web app, waits until the site is ready, and opens it at `http://localhost:3000`. The first launch downloads and builds the container images; later starts reuse them. The app comes with sample films, a cinema, seats, and showtimes.
+
+On macOS or Linux, run `docker compose up --build -d` from the repository root, then open `http://localhost:3000`.
+
+Local demo admin login:
+
+- Email: `admin@cinereserve.local`
+- Password: `CineReserve-Local-2026!`
+
+These defaults are for local evaluation only. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before launch to use different values. An admin account already stored in the database is not overwritten when these values change.
+
+Stop the containers while preserving database data with `docker compose down`. View logs with `docker compose logs -f`. Running `docker compose down -v` also deletes the database volume and its data.
+
+The browser-facing API is available at `http://localhost:3000/api`; Swagger is at `http://localhost:3000/swagger-ui/index.html`.
+
+### Manual startup
+
+Use manual startup if you prefer to run the frontend and backend outside Docker.
+
+Prerequisites:
 
 - Java 21
 - Maven 3.9 or later
@@ -132,7 +161,7 @@ The backend accepts the following environment variables. The defaults are for lo
 | `BOOKING_EXPIRY_SCAN_MS` | `30000` | Pending-booking cleanup interval |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | unset | Optional SMTP delivery settings |
 
-Docker Compose database defaults can be overridden with `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, and `MYSQL_PORT`. Do not use the checked-in local defaults or the development JWT secret for a public deployment. Keep real credentials in environment variables or an ignored `.env` file; never commit secrets.
+Docker Compose defaults can be overridden with `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `MYSQL_PORT`, and `APP_PORT`. The default web origin is `http://localhost:3000`; set `FRONTEND_ORIGIN` to the matching origin if changing the web port. Do not use the local defaults or the development JWT secret for a public deployment. Keep real credentials in environment variables or an ignored `.env` file; never commit secrets.
 
 ## Test
 

@@ -1,0 +1,60 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: cinereserve-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-cinereserve}
+      MYSQL_USER: ${MYSQL_USER:-cinereserve}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-cinereserve_local}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-local_root_only}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - cinereserve-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+    container_name: cinereserve-api
+    restart: unless-stopped
+    environment:
+      PORT: 8080
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-cinereserve}?serverTimezone=UTC
+      DB_USERNAME: ${MYSQL_USER:-cinereserve}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-cinereserve_local}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@cinereserve.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-CineReserve-Local-2026!}
+      ADMIN_NAME: ${ADMIN_NAME:-CineReserve Admin}
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me-32-bytes-minimum}
+      FRONTEND_ORIGIN: http://localhost:3000
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8080/v3/api-docs"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 35s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    container_name: cinereserve-web
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  cinereserve-mysql-data:

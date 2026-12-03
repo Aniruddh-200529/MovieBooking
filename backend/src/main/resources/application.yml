@@ -4,7 +4,7 @@ spring:
   application:
     name: cinereserve-api
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/cinereserve?createDatabaseIfNotExist=true&serverTimezone=UTC}
+    url: ${DB_URL:jdbc:mysql://localhost:3307/cinereserve?createDatabaseIfNotExist=true&serverTimezone=UTC}
     username: ${DB_USERNAME:cinereserve}
     password: ${DB_PASSWORD:cinereserve_local}
   jpa:

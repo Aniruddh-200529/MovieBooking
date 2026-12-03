@@ -72,9 +72,9 @@ Install and start Docker Desktop once. From the repository root, run:
 .\start.ps1
 ```
 
-The launcher builds and starts MySQL, the API, and the web app, waits until the site is ready, and opens it at `http://localhost:3000`. The first launch downloads and builds the container images; later starts reuse them. The app comes with sample films, a cinema, seats, and showtimes.
+The launcher validates the Compose configuration, builds and starts MySQL, the API, and the web app, waits for each service and the browser-facing API to become ready, and opens `http://localhost:3001`. The first launch downloads and builds the container images; later starts reuse them. The app comes with sample films, a cinema, seats, and showtimes. Running the launcher again reuses the same Compose project and containers.
 
-On macOS or Linux, run `docker compose up --build -d` from the repository root, then open `http://localhost:3000`.
+On macOS or Linux, run `docker compose up --build -d` from the repository root, then open `http://localhost:3001`.
 
 Local demo admin login:
 
@@ -83,9 +83,11 @@ Local demo admin login:
 
 These defaults are for local evaluation only. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before launch to use different values. An admin account already stored in the database is not overwritten when these values change.
 
-Stop the containers while preserving database data with `docker compose down`. View logs with `docker compose logs -f`. Running `docker compose down -v` also deletes the database volume and its data.
+Use `docker compose stop` to stop the services while preserving their containers and database volume, then `docker compose start` to restart them. `docker compose up --build -d` starts or updates the app and is safe to repeat. `docker compose down` removes this project's containers and network but keeps the named database volume. Do not use `docker compose down -v` unless you intentionally want to delete this project's database data. View service status with `docker compose ps --all` and logs with `docker compose logs -f`.
 
-The browser-facing API is available at `http://localhost:3000/api`; Swagger is at `http://localhost:3000/swagger-ui/index.html`.
+The browser-facing API is available at `http://localhost:3001/api`; Swagger is at `http://localhost:3001/swagger-ui/index.html`.
+
+Compose uses the stable project name `moviebooking` and generated service container names. MySQL listens on port `3306` inside the Compose network and is published on `127.0.0.1:3307` for local tools. The API connects to `mysql:3306` inside the Compose network. These defaults let the app run alongside an older local CineReserve stack using ports `3000` and `3306`; that older stack and its data are not changed by this project.
 
 ### Manual startup
 
@@ -107,7 +109,7 @@ docker compose up -d mysql
 docker compose ps
 ```
 
-Wait for `cinereserve-mysql` to report healthy. The default local database is `cinereserve` on port `3306`; Compose persists its data in the `cinereserve-mysql-data` volume.
+Wait for the `mysql` service to report healthy with `docker compose ps --all`. The default local database is `cinereserve`; use port `3307` from the host. Compose persists data in its named project volume. The API container connects to the database on `mysql:3306`.
 
 ### 2. Start the API
 
@@ -147,7 +149,7 @@ The backend accepts the following environment variables. The defaults are for lo
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `8080` | API port |
-| `DB_URL` | `jdbc:mysql://localhost:3306/cinereserve?createDatabaseIfNotExist=true&serverTimezone=UTC` | JDBC connection URL |
+| `DB_URL` | `jdbc:mysql://localhost:3307/cinereserve?createDatabaseIfNotExist=true&serverTimezone=UTC` | JDBC connection URL for a backend run directly on the host; Compose uses `mysql:3306` |
 | `DB_USERNAME` | `cinereserve` | Database user |
 | `DB_PASSWORD` | `cinereserve_local` | Database password |
 | `ADMIN_EMAIL` | unset | Create the initial admin account |
@@ -161,7 +163,7 @@ The backend accepts the following environment variables. The defaults are for lo
 | `BOOKING_EXPIRY_SCAN_MS` | `30000` | Pending-booking cleanup interval |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | unset | Optional SMTP delivery settings |
 
-Docker Compose defaults can be overridden with `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `MYSQL_PORT`, and `APP_PORT`. The default web origin is `http://localhost:3000`; set `FRONTEND_ORIGIN` to the matching origin if changing the web port. Do not use the local defaults or the development JWT secret for a public deployment. Keep real credentials in environment variables or an ignored `.env` file; never commit secrets.
+Docker Compose defaults can be overridden with `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `MYSQL_PORT` (default `3307`), and `APP_PORT` (default `3001`). The web origin is derived from `APP_PORT`; set `FRONTEND_ORIGIN` only when using a different browser origin. Do not use the local defaults or the development JWT secret for a public deployment. Keep real credentials in environment variables or an ignored `.env` file; never commit secrets.
 
 ## Test
 
@@ -188,14 +190,14 @@ npm run build
 The script expects the test API on port `8081`, seeded demo data, a test admin account, and the Compose MySQL container. The script does not create or remove its schema. With the default local Compose credentials, create a disposable schema and grant the app user access:
 
 ```powershell
-docker exec cinereserve-mysql mysql -uroot -plocal_root_only -e "CREATE DATABASE cinereserve_edge_manual; GRANT ALL PRIVILEGES ON cinereserve_edge_manual.* TO 'cinereserve'@'%';"
+docker compose exec -T mysql mysql -uroot -plocal_root_only -e "CREATE DATABASE cinereserve_edge_manual; GRANT ALL PRIVILEGES ON cinereserve_edge_manual.* TO 'cinereserve'@'%';"
 ```
 
 In a second terminal, run the API against that schema with a test-only admin account:
 
 ```powershell
 $env:PORT = '8081'
-$env:DB_URL = 'jdbc:mysql://localhost:3306/cinereserve_edge_manual?serverTimezone=UTC'
+$env:DB_URL = 'jdbc:mysql://localhost:3307/cinereserve_edge_manual?serverTimezone=UTC'
 $env:DB_USERNAME = 'cinereserve'
 $env:DB_PASSWORD = 'cinereserve_local'
 $env:ADMIN_EMAIL = 'edge-admin@example.test'
@@ -210,21 +212,21 @@ $env:EDGE_TEST_DATABASE = 'cinereserve_edge_manual'
 $env:EDGE_TEST_ADMIN_EMAIL = 'edge-admin@example.test'
 $env:EDGE_TEST_ADMIN_PASSWORD = 'choose-a-test-password'
 $env:EDGE_TEST_MYSQL_ROOT_PASSWORD = 'local_root_only'
-$env:EDGE_TEST_MYSQL_CONTAINER = 'cinereserve-mysql'
+$env:EDGE_TEST_MYSQL_CONTAINER = (docker compose ps --quiet mysql).Trim()
 .\backend\scripts\Run-LiveEdgeCases.ps1
 ```
 
 Stop the test API and drop the disposable schema when finished:
 
 ```powershell
-docker exec cinereserve-mysql mysql -uroot -plocal_root_only -e "DROP DATABASE cinereserve_edge_manual;"
+docker compose exec -T mysql mysql -uroot -plocal_root_only -e "DROP DATABASE cinereserve_edge_manual;"
 ```
 
 Change the example database credentials if Compose was configured with custom values.
 
 ## API overview
 
-All API routes are under `/api`. Interactive API documentation is available at `http://localhost:8080/swagger-ui/index.html` while the backend is running.
+All API routes are under `/api`. In Docker, interactive API documentation is available at `http://localhost:3001/swagger-ui/index.html`. For a backend started directly on the host, it is available at `http://localhost:8080/swagger-ui/index.html`.
 
 | Capability | Routes |
 | --- | --- |

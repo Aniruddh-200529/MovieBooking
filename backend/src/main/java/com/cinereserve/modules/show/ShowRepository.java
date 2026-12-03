@@ -19,4 +19,6 @@ public interface ShowRepository extends JpaRepository<MovieShow,Long> {
     List<MovieShow> findByActiveTrueAndStartsAtAfterOrderByStartsAtAsc(LocalDateTime now);
     List<MovieShow> findByActiveTrueAndMovieIdAndStartsAtAfterOrderByStartsAtAsc(Long movieId,LocalDateTime now);
     List<MovieShow> findByActiveTrueAndTheatreIdAndStartsAtAfterOrderByStartsAtAsc(Long theatreId,LocalDateTime now);
+    List<MovieShow> findAllByOrderByStartsAtAsc();
+    List<MovieShow> findByCancellationStatusOrderByCancellationStartedAtAsc(ShowCancellationStatus status);
 }

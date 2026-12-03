@@ -33,10 +33,11 @@ public class SeatService {
     public void release(Long showId,List<Long> seatIds,String email){var seats=inventory.lockSeats(showId,seatIds);seats.stream().filter(seat->seat.isHeldBy(email,LocalDateTime.now())).forEach(ShowSeat::release);}
 
     @Transactional
-    public List<ShowSeat> confirm(Long showId,List<Long> seatIds,String email,Long bookingId){var seats=inventory.lockSeats(showId,seatIds);if(seats.size()!=seatIds.size())throw new IllegalArgumentException("Seat inventory is incomplete.");LocalDateTime now=LocalDateTime.now();seats.forEach(seat->seat.book(bookingId,email,now));return seats;}
+    public List<ShowSeat> confirm(Long showId,List<Long> seatIds,String email,Long bookingId){MovieShow show=showForUpdate(showId);if(!show.getStartsAt().isAfter(LocalDateTime.now()))throw new IllegalArgumentException("This show has already started.");var seats=inventory.lockSeats(showId,seatIds);if(seats.size()!=seatIds.size())throw new IllegalArgumentException("Seat inventory is incomplete.");LocalDateTime now=LocalDateTime.now();seats.forEach(seat->seat.book(bookingId,email,now));return seats;}
 
     @Transactional
     public void cancelBooking(Long showId,Long bookingId){inventory.lockBookedSeats(showId,bookingId).forEach(ShowSeat::cancelBooking);}
+    @Transactional public void releasePendingHolds(Long showId,List<Long> seatIds){inventory.lockSeats(showId,seatIds).forEach(ShowSeat::release);}
 
     @Scheduled(fixedDelayString="${app.seats.expiry-scan-ms:30000}")
     @Transactional

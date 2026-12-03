@@ -19,6 +19,8 @@ public interface BookingRepository extends JpaRepository<Booking,Long> {
     Optional<Booking> findLockedByReference(@Param("reference") String reference);
     Optional<Booking> findByUserEmailAndIdempotencyKey(String userEmail,String idempotencyKey);
     List<Booking> findByUserEmailOrderByCreatedAtDesc(String userEmail);
+    List<Booking> findByShowIdAndStatusInOrderByCreatedAtAsc(Long showId,java.util.Collection<BookingStatus> statuses);
+    long countByShowIdAndStatusIn(Long showId,java.util.Collection<BookingStatus> statuses);
     long countByStatus(BookingStatus status);
     List<Booking> findAllByOrderByCreatedAtDesc(Pageable pageable);
     List<Booking> findTop100ByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(BookingStatus status,LocalDateTime cutoff);

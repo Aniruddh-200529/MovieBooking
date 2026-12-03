@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { BadgeCheck, CalendarDays, Clapperboard, Film, MapPin, Plus, ScanLine, Ticket, Users } from 'lucide-react'
-import { createAdminMovie, createAdminSeatLayout, createAdminScreen, createAdminShow, createAdminTheatre, getAdminDashboard, getMovies, getTheatreScreens, getTheatres, validateAdminTicket } from './api.js'
+import { cancelAdminShow, createAdminMovie, createAdminSeatLayout, createAdminScreen, createAdminShow, createAdminTheatre, getAdminDashboard, getAdminShows, getMovies, getTheatreScreens, getTheatres, validateAdminTicket } from './api.js'
 
 const emptyMovie = { title: '', genre: '', language: 'English', synopsis: '', durationMinutes: 120, releaseDate: '', certificate: 'U', posterUrl: '' }
 
 export default function AdminDashboard({ token }) {
   const [stats, setStats] = useState(null)
+  const [scheduledShows, setScheduledShows] = useState([])
   const [movies, setMovies] = useState([])
   const [theatres, setTheatres] = useState([])
   const [screens, setScreens] = useState([])
@@ -17,8 +18,8 @@ export default function AdminDashboard({ token }) {
   const [busy, setBusy] = useState(false)
 
   async function refresh() {
-    const [dashboard, catalog, locations] = await Promise.all([getAdminDashboard(token), getMovies(), getTheatres()])
-    setStats(dashboard); setMovies(catalog); setTheatres(locations)
+    const [dashboard, catalog, locations, showList] = await Promise.all([getAdminDashboard(token), getMovies(), getTheatres(), getAdminShows(token)])
+    setStats(dashboard); setMovies(catalog); setTheatres(locations); setScheduledShows(showList)
   }
   useEffect(() => { refresh().catch((error) => setNotice(error.message)) }, [])
   useEffect(() => { if (show.theatreId) getTheatreScreens(show.theatreId).then(setScreens).catch(() => setScreens([])); else setScreens([]) }, [show.theatreId])
@@ -57,6 +58,18 @@ export default function AdminDashboard({ token }) {
     catch (error) { setNotice(error.message) }
   }
 
+  async function cancelShow(item) {
+    const reason = window.prompt(`Reason for cancelling show #${item.id}`, 'Cinema operations')
+    if (reason === null) return
+    setBusy(true); setNotice('')
+    try {
+      const result = await cancelAdminShow(token, item.id, { reason })
+      await refresh()
+      setNotice(result.message)
+    } catch (error) { setNotice(error.message) }
+    finally { setBusy(false) }
+  }
+
   const cards = stats ? [
     ['Customers', stats.customers, <Users size={16} />], ['Active films', stats.activeMovies, <Film size={16} />],
     ['Theatres', stats.activeTheatres, <MapPin size={16} />], ['Upcoming shows', stats.upcomingShows, <CalendarDays size={16} />],
@@ -74,5 +87,6 @@ export default function AdminDashboard({ token }) {
       <form className="admin-form scan-form" onSubmit={scan}><div className="admin-form-title"><ScanLine size={16} /><h3>Validate a ticket</h3></div><p className="admin-help">Enter the QR verification code. Each ticket can be accepted once.</p><label>Verification code<input required value={ticketCode} onChange={(e) => setTicketCode(e.target.value)} /></label><button className="admin-submit"><ScanLine size={14} /> Scan ticket</button></form>
     </div>
     <section className="recent-bookings"><h3>Recent bookings</h3>{stats?.recentBookings?.length ? <div className="admin-table-wrap"><table><thead><tr><th>Reference</th><th>Customer</th><th>Show</th><th>Total</th><th>Status</th></tr></thead><tbody>{stats.recentBookings.map((item) => <tr key={item.reference}><td>{item.reference.slice(0,8).toUpperCase()}</td><td>{item.customerEmail}</td><td>#{item.showId}</td><td>₹{(item.amountPaise / 100).toFixed(2)}</td><td>{item.status.replace('_', ' ')}</td></tr>)}</tbody></table></div> : <p>No bookings yet.</p>}</section>
+    <section className="recent-bookings"><h3>Show schedule</h3>{scheduledShows.length ? <div className="admin-table-wrap"><table><thead><tr><th>Show</th><th>Movie</th><th>Cinema</th><th>Start time</th><th>Status</th><th>Action</th></tr></thead><tbody>{scheduledShows.map((item) => <tr key={item.id}><td>#{item.id}</td><td>{movies.find((movieItem) => movieItem.id === item.movieId)?.title || `Movie #${item.movieId}`}</td><td>{theatres.find((theatreItem) => theatreItem.id === item.theatreId)?.name || `Cinema #${item.theatreId}`}</td><td>{new Date(item.startsAt).toLocaleString()}</td><td>{item.cancellationStatus === 'IN_PROGRESS' ? 'Cancellation in progress' : item.cancellationStatus === 'CANCELLED' ? 'Cancelled' : 'Scheduled'}</td><td>{item.cancellationStatus !== 'CANCELLED' && <button className="admin-submit" disabled={busy} onClick={() => cancelShow(item)}>{item.cancellationStatus === 'IN_PROGRESS' ? 'Retry cancellation' : 'Cancel show'}</button>}</td></tr>)}</tbody></table></div> : <p>No shows scheduled.</p>}</section>
   </section>
 }

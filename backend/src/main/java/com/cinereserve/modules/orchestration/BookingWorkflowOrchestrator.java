@@ -24,6 +24,7 @@ public class BookingWorkflowOrchestrator {
 
     public CheckoutView checkout(String reference,String email,PaymentScenario scenario){
         var initial=bookings.get(reference,email);
+        if(!shows.findById(initial.showId()).filter(com.cinereserve.modules.show.MovieShow::isActive).isPresent())throw new ConflictException("This show is no longer available for checkout.");
         BookingWorkflow workflow=workflows.findByBookingReferenceAndUserEmail(reference,email).orElseGet(()->workflows.save(new BookingWorkflow(reference,email)));
         if(workflow.getStatus()==WorkflowStatus.COMPLETED)return result(workflow,"Booking confirmed.");
         if(workflow.getStatus()==WorkflowStatus.PAYMENT_FAILED||workflow.getStatus()==WorkflowStatus.COMPENSATED)throw new ConflictException("This checkout cannot be retried. Select available seats to start a new booking.");
